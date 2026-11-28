@@ -1,3 +1,5 @@
+# Video gốc để ở thư mục dự án (video tải về, video quay lớp học có mặt học sinh): không đưa lên máy chủ
+/*.mp4
 # Ảnh/báo cáo sinh ra khi chạy kiểm thử
 qa-results/
 # Bản sao lưu cũ của Codex (không cần cho web)

@@ -3,6 +3,7 @@ import { createPenaltyStadium } from './caller-phat-den.mjs';
 import { createDetectiveOffice } from './caller-tham-tu.mjs';
 import { createUfoCinema } from './caller-ufo.mjs';
 import { createDuckVillage } from './caller-vit.mjs';
+import { createMusic } from './caller-nhac.mjs';
 import { createKnowledgeFerry } from './caller-do.mjs';
 import { makeRoster, parseNames, reserveDraw, completeDraw, restoreStudent, normalizeDailyState, secureShuffle } from './goi-hoc-sinh-core.mjs';
 const SPEEDS = [60, 90, 120]; // mã của ba nhịp Nhanh / Vừa / Chậm (giữ giá trị cũ để máy đã lưu không mất lựa chọn)
@@ -322,13 +323,20 @@ async function page(view) {
     if (audio.state === 'suspended') audio.resume();
     return audio;
   }
+  /* Tiếng hiệu ứng đi chung một đường ra loa; trò có bài nhạc thật thì nâng lên để nhạc không che mất */
+  let effectBus = null;
+  function effectOut(ctx) {
+    if (!effectBus || effectBus.context !== ctx) { effectBus = ctx.createGain(); effectBus.connect(ctx.destination); }
+    effectBus.gain.value = hasTrack(activeGame) ? 2 : 1;
+    return effectBus;
+  }
   function tone(freq, duration = .12, volume = .035, wave = 'sine', delaySeconds = 0) {
     if (!savedSound.checked) return;
     const ctx = soundContext(); if (!ctx) return;
     const oscillator = ctx.createOscillator(); const gain = ctx.createGain();
     oscillator.type = wave; oscillator.frequency.setValueAtTime(freq, ctx.currentTime + delaySeconds);
     gain.gain.setValueAtTime(.0001, ctx.currentTime + delaySeconds); gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + delaySeconds + .015); gain.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + delaySeconds + duration);
-    oscillator.connect(gain); gain.connect(ctx.destination); oscillator.start(ctx.currentTime + delaySeconds); oscillator.stop(ctx.currentTime + delaySeconds + duration + .03);
+    oscillator.connect(gain); gain.connect(effectOut(ctx)); oscillator.start(ctx.currentTime + delaySeconds); oscillator.stop(ctx.currentTime + delaySeconds + duration + .03);
   }
   const MUSIC = {
     prince: [523.25, 659.25, 783.99, 659.25, 587.33, 698.46],
@@ -338,13 +346,23 @@ async function page(view) {
     postal: [587.33, 739.99, 880, 739.99, 659.25, 587.33],
     ferry: [440, 523.25, 659.25, 587.33, 523.25, 392]
   };
+  /* UFO, Sút phạt đền, Đại úy Vịt có bài nhạc riêng; ba trò còn lại (và khi không tải được tệp) dùng giai điệu tự tạo */
+  const noTrack = new Set();
+  const music = createMusic(soundContext, { onFail: key => { noTrack.add(key); if (activeGame === key) { music.stop(); startMusic(); } } });
+  const hasTrack = key => music.has(key) && !noTrack.has(key);
+  /* trò chơi báo nhịp cho nhạc: ('goal', còn bao nhiêu mili giây, bạn thứ mấy) hoặc ('hush') */
+  function cueMusic(name, leadMs = 0, ordinal = 0) {
+    if (!savedSound.checked || disposed) return;
+    if (name === 'hush') music.hush(); else music.accent(name, leadMs / 1000, ordinal);
+  }
   function startMusic() {
     if (!savedSound.checked || musicTimer) return;
+    if (hasTrack(activeGame)) { if (busy) music.start(activeGame); else music.load(activeGame); return; }
     const notes = MUSIC[activeGame];
     const tick = () => { if (!savedSound.checked || !activeGame) { clearInterval(musicTimer); musicTimer = 0; return; } tone(notes[audioStep++ % notes.length], .34, .012, activeGame === 'detective' ? 'triangle' : 'sine'); };
     tick(); musicTimer = setInterval(tick, activeGame === 'detective' ? 610 : 490);
   }
-  function stopMusic() { clearInterval(musicTimer); musicTimer = 0; }
+  function stopMusic(fade = .35) { clearInterval(musicTimer); musicTimer = 0; music.stop(fade); }
   function soundEffect(effect, { strength = 1, pan = 0, surface = '' } = {}) {
     if (!savedSound.checked || disposed) return;
     const ctx = soundContext();
@@ -368,9 +386,9 @@ async function page(view) {
       if (pan && typeof ctx.createStereoPanner === 'function') {
         const spatial = ctx.createStereoPanner();
         spatial.pan.value = Math.max(-.75, Math.min(.75, pan));
-        envelope.connect(spatial).connect(ctx.destination);
+        envelope.connect(spatial).connect(effectOut(ctx));
       } else {
-        envelope.connect(ctx.destination);
+        envelope.connect(effectOut(ctx));
       }
       sample.start();
       sample.stop(ctx.currentTime + duration);
@@ -438,7 +456,7 @@ async function page(view) {
         lift.type = 'sine'; lift.frequency.setValueAtTime(190, now); lift.frequency.exponentialRampToValueAtTime(1250, now + 1.9);
         wobble.frequency.value = 9; depth.gain.value = 26; wobble.connect(depth); depth.connect(lift.frequency);
         envelope.gain.setValueAtTime(.0001, now); envelope.gain.exponentialRampToValueAtTime(.05, now + .2); envelope.gain.exponentialRampToValueAtTime(.0001, now + 2.05);
-        lift.connect(envelope); envelope.connect(ctx.destination);
+        lift.connect(envelope); envelope.connect(effectOut(ctx));
         lift.start(now); wobble.start(now); lift.stop(now + 2.1); wobble.stop(now + 2.1);
         tone(1568, .3, .025, 'triangle', 1.95); tone(2093, .35, .02, 'sine', 2.05);
       }
@@ -527,7 +545,7 @@ async function page(view) {
     storyRun = null;
     run.controller.abort();
     busy = false;
-    stopMusic();
+    stopMusic(revealedEarly ? .4 : 4.5); // diễn hết thì để nhạc ăn mừng lắng dần dưới thẻ kết quả
     if (revealedEarly) {
       try { scene?.reset(); }
       catch (error) { console.warn('Could not reset the animation', error); }
@@ -571,6 +589,7 @@ async function page(view) {
         pace: PACE[settings.seconds] || 1,
         wait: delay,
         focus: (student, mood) => setEmotion(student ? [student] : [], mood),
+        music: (name, leadMs, ordinal) => { if (storyRun === run) cueMusic(name, leadMs, ordinal); },
         status: text => { if (storyRun === run) $('#stageStatus', root).textContent = text; },
         eliminate: ids => ids.forEach(id => $('.caller-student[data-id="' + CSS.escape(id) + '"]', board)?.classList.add('is-eliminated'))
       });

@@ -10,7 +10,7 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
-  '.ttf': 'font/ttf', '.woff': 'font/woff', '.woff2': 'font/woff2', '.mp4': 'video/mp4'
+  '.ttf': 'font/ttf', '.woff': 'font/woff', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg'
 };
 // Chỉ phục vụ tệp ứng dụng; không để lộ mã nguồn máy chủ, dữ liệu hay ghi chú nội bộ.
 const HIDDEN = new Set(['server.js', 'server', 'scripts', '.data', 'package.json', 'package-lock.json', 'tests', 'qa-results', '_sao-luu-codex-v1', 'node_modules', 'PHOI_HOP_CLAUDE_CODEX.md']);

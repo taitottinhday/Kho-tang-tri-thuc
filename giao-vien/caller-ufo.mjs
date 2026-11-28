@@ -386,7 +386,7 @@ export function createUfoCinema(host, board, { sound }) {
 
   reset();
   return {
-    async play(batch, decoys, { pace, wait, focus, status = () => {} }) {
+    async play(batch, decoys, { pace, wait, focus, status = () => {}, music = () => {} }) {
       const still = reduced.matches;
       const pause = ms => wait(Math.round(ms * pace));
       const move = (goal, ms, ease) => fly(goal, still ? 0 : ms * pace, wait, ease);
@@ -434,6 +434,8 @@ export function createUfoCinema(host, board, { sound }) {
         aimAt(student, true);
         focus(null);
         say('');
+        /* còn lại tới lúc nhấc bổng: bay tới + khoá mục tiêu */
+        music('abduct', ((still ? 0 : 880) + (still ? 530 : 1500)) * pace, index);
         await move({ y: .24, bank: 0, beam: 1 }, 880);
         setPhase('lock');
         status('Đã khoá mục tiêu: ' + student.name + '!');

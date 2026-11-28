@@ -206,7 +206,7 @@ export function createPenaltyStadium(host, { sound, roster }) {
   }
 
   /* cú sút cuối của bạn được chọn: luôn vào lưới */
-  async function winningKick(plot, acting, focus, status, ordinal, last) {
+  async function winningKick(plot, acting, focus, status, ordinal, last, music) {
     focus(plot.student, 'is-candidate');
     status(plot.student.name + ' bước ra đặt bóng…');
     pitchShot();
@@ -215,11 +215,14 @@ export function createPenaltyStadium(host, { sound, roster }) {
     phase('decisive');
     stage.banner(last && ordinal === 0 ? 'CÚ SÚT QUYẾT ĐỊNH!' : 'CÚ SÚT TIẾP THEO!', 'red', 1300);
     sound('drumroll');
+    music('hush');
     keeper.pose('k-taunt');
     await acting.beat(1300);
     stage.say('keeper', 'Không vào được đâu!', () => ({ x: keeper.x - 20, y: keeper.y - 156 }), { tone: 'kid' });
     await acting.beat(1700);
     stage.hush('keeper');
+    /* còn lại tới lúc bóng vào lưới: câu nói 1700 + thủ môn nhún hai bước (380×2 + 300) + chạy đà 420 + bóng bay 560 */
+    music('goal', [1700, 380, 380, 300, 420, 560].reduce((sum, ms) => sum + acting.stretch(ms), 0));
     stage.say('kicker', 'Em sẽ sút thật mạnh!', who(plot), { tone: 'hero' });
     keeper.pose('k-ready');
     sound('heartbeat');
@@ -280,7 +283,7 @@ export function createPenaltyStadium(host, { sound, roster }) {
     overview(true);
   }
 
-  async function play(batch, decoys, { pace, wait, focus, status }) {
+  async function play(batch, decoys, { pace, wait, focus, status, music = () => {} }) {
     const acting = director({ pace, wait });
     reset();
     const byId = new Map(team.map(plot => [plot.student.id, plot]));
@@ -310,7 +313,7 @@ export function createPenaltyStadium(host, { sound, roster }) {
     for (let index = 0; index < winners.length; index++) {
       const fakes = pool.length ? (index === 0 ? Math.min(2, pool.length) : Math.min(1, pool.length)) : 0;
       for (let f = 0; f < fakes; f++) await missedKick(nextFake(), acting, focus, status, kinds[(used - 1) % kinds.length], index === 0 && f === 0);
-      await winningKick(winners[index], acting, focus, status, index, index === winners.length - 1);
+      await winningKick(winners[index], acting, focus, status, index, index === winners.length - 1, music);
     }
   }
 

@@ -337,7 +337,9 @@ export function createDuckVillage(host, { sound, roster }) {
   }
 
   /* Đúng nhà: tối xung quanh, gõ ba tiếng, cửa mở, trao giấy triệu tập. */
-  async function summon(house, stage, focus, status, first) {
+  async function summon(house, stage, focus, status, first, music, ordinal) {
+    /* còn lại tới lúc đưa giấy: đi tới cửa, gõ cửa, chờ, mở cửa, bạn ra rồi nép đi */
+    music('paper', [420, 820, first ? 960 : 600, first ? 1100 : 500, 480, 1450, first ? 1150 : 800].reduce((sum, ms) => sum + stage.stretch(ms), 0), ordinal);
     shot = { kind: 'close', x: house.door + 6, y: house.bottom - 70 };
     scene.dataset.phase = 'spotlight';
     house.node.classList.add('is-target');
@@ -383,7 +385,7 @@ export function createDuckVillage(host, { sound, roster }) {
     build();
   }
 
-  async function play(batch, decoys, { pace, wait, focus, status }) {
+  async function play(batch, decoys, { pace, wait, focus, status, music = () => {} }) {
     const stage = director({ pace, wait });
     reset();
     const byId = new Map(map.houses.filter(Boolean).map(house => [house.student.id, house]));
@@ -420,9 +422,9 @@ export function createDuckVillage(host, { sound, roster }) {
       await ride(route(first, { tour: true }), stage);
       await dismount(first, stage);
     }
-    await summon(first, stage, focus, status, true);
+    await summon(first, stage, focus, status, true, music, 0);
 
-    for (const house of targets.slice(1)) {
+    for (const [index, house] of targets.slice(1).entries()) {
       hush('duck', 'kid');
       scene.dataset.phase = 'riding';
       shot = { kind: 'follow' };
@@ -430,7 +432,7 @@ export function createDuckVillage(host, { sound, roster }) {
       await remount(stage);
       await ride(route(house), stage);
       await dismount(house, stage);
-      await summon(house, stage, focus, status, false);
+      await summon(house, stage, focus, status, false, music, index + 1);
     }
   }
 
