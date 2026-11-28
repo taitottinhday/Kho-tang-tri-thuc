@@ -29,9 +29,6 @@
   clip-path: none;
 }
 .caller-game-card .game-card-scene::after { display: none; }
-.prince-card .game-card-scene, .scene-garden .caller-cinema-backdrop { background-image: url("../assets/caller-cinema/garden.webp"); }
-.penalty-card .game-card-scene, .scene-stadium .caller-cinema-backdrop { background-image: url("../assets/caller-cinema/stadium.webp"); }
-.detective-card .game-card-scene, .scene-office .caller-cinema-backdrop { background-image: url("../assets/caller-cinema/office.webp"); }
 .caller-teaser-art {
   position: absolute;
   bottom: -4%;
@@ -858,9 +855,6 @@
 .caller-teaser-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;transition:transform .6s cubic-bezier(.2,.7,.3,1)}
 .caller-game-card .game-card-scene{overflow:hidden}
 .caller-game-card:hover .caller-teaser-photo,.caller-game-card:focus-visible .caller-teaser-photo{transform:scale(1.09)}
-#callerCinema[data-phim=garden] .caller-result-overlay{background:linear-gradient(rgba(10,8,30,.25),rgba(10,8,30,.62)),url(../assets/phim/goi/ht-7.webp) 50% 30%/cover}
-#callerCinema[data-phim=stadium] .caller-result-overlay{background:linear-gradient(rgba(4,10,30,.2),rgba(4,10,30,.62)),url(../assets/phim/goi/sut-7.webp) 50% 30%/cover}
-#callerCinema[data-phim=office] .caller-result-overlay{background:linear-gradient(rgba(20,12,6,.25),rgba(20,12,6,.66)),url(../assets/phim/goi/tt-6.webp) 50% 30%/cover}
 .caller-medal{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;font-style:normal;font-weight:900;font-size:30px;color:#5a2d00;background:radial-gradient(circle at 34% 28%,#fff8d8,#ffd45a 52%,#d98c0a);border:3px solid #fff;box-shadow:0 0 0 3px #a5560a,0 8px 18px rgba(0,0,0,.4),0 0 24px rgba(255,205,70,.75)}
 
 /* Tên viết thẳng lên cuộn chiếu / thẻ hồ sơ trong tranh */

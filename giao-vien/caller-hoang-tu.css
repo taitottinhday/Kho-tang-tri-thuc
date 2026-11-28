@@ -1,0 +1,63 @@
+/* “Hoàng tử cưỡi ngựa” – khu vườn trước lâu đài. */
+.scene-palace { background: #9fe08b; }
+.gs-garden .gs-world {
+  background:
+    radial-gradient(circle at 30% 40%, #c4f0ac 0 2px, transparent 3px) 0 0 / 52px 44px,
+    #9fe08b;
+  box-shadow: 0 0 0 2400px #9fe08b;
+}
+.ht-path { background: repeating-linear-gradient(90deg, #00000008 0 2px, transparent 2px 36px), #f1e4c3; border: 0 solid #d8c696; }
+.ht-path.is-flat { border-width: 5px 0; }
+.ht-path.is-tall { border-width: 0 5px; }
+.ht-prop { transform: translate(-50%, -100%); pointer-events: none; max-width: none; }
+.ht-prop.is-castle { z-index: 2 !important; }
+.gs-actor.ht-girl img { animation: htBob 1.9s ease-in-out var(--bob, 0ms) infinite alternate; transform-origin: 50% 100%; }
+.gs-actor.ht-girl.is-nervous img { animation: htTremble .16s linear infinite alternate; }
+.gs-actor.ht-girl.is-chosen img { animation: htJoy .5s ease-in-out infinite alternate; }
+.ht-girl .gs-name { font-size: 16px; bottom: -13px; }
+.ht-girl .gs-name.is-long { font-size: 13px; }
+.ht-horse, .ht-prince { pointer-events: none; }
+.gs-actor.ht-horse[data-run="side"] img { animation: htGallop .22s ease-in-out infinite alternate; }
+.ht-tiara { position: absolute; left: 50%; top: -6px; width: 40px; height: auto; translate: -50% 0; z-index: 3; animation: htCrown .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+
+/* chiếu chỉ: tên viết lên đúng phần giấy trong tranh */
+.ht-chieu {
+  position: absolute; left: 17%; top: 46.5%; width: 66%; height: 23.5%; z-index: 4; display: flex; align-items: center; justify-content: center; /* đúng mặt giấy trong tranh p-scroll */
+  text-align: center; pointer-events: none;
+}
+.ht-chieu strong { color: #5a3410; font-size: 17px; font-weight: 950; line-height: 1.02; }
+.ht-chieu.is-long strong { font-size: 13px; }
+/* chữ cái để inline thường: chỉ được xuống dòng giữa các tiếng, không bẻ đôi một tiếng */
+.ht-letter { animation: letterIn .2s ease-out both; }
+
+.caller-journey-play:has(.scene-palace) { --play-base: #2c1d4f; --play-surface: #3d2a6a; --play-border: #8a72c4; --play-muted: #efe5ff; --play-accent: #ffe27a; --play-accent-ink: #3a2a06; --play-accent-edge: #b9942f; }
+.prince-card .game-card-scene {
+  background:
+    url("../assets/caller-ht/pc-2-joy.webp") 76% 102% / auto 60% no-repeat,
+    url("../assets/caller-ht/ht-gallop-1.webp") 30% 100% / auto 56% no-repeat,
+    url("../assets/caller-ht/castle.webp") 50% 14% / auto 50% no-repeat,
+    linear-gradient(180deg, #bfe9ff 0 40%, #9fe08b 40%);
+}
+
+/* chiếu chỉ hoàng gia khi công bố */
+.caller-journey-play .prince-result .caller-result-card {
+  position: relative; border: 8px solid #b8892f; border-radius: 16px; color: #3a1f0b;
+  background: radial-gradient(ellipse at 50% 10%, #fff4cf, #f2d995 75%);
+  box-shadow: 0 0 0 3px #6e4a12, 0 24px 60px #030a14b3, inset 0 0 40px #b8892f55;
+}
+.caller-journey-play .prince-result .caller-result-eyebrow { color: #7a1d2a; letter-spacing: .14em; font-weight: 950; }
+.caller-journey-play .prince-result .caller-result-card #resultHeading { color: #7a1d2a; font-family: "Times New Roman", serif; font-size: clamp(1.2rem, 3.8cqw, 2.3rem); font-weight: 800; }
+.caller-journey-play .prince-result .caller-result-person b { color: #3a1f0b; }
+.caller-journey-play .prince-result .journey-portrait { border-color: #b8892f; background: #fff8e1; }
+.caller-journey-play .prince-result #resultCaption { color: #6b2a16; font-size: clamp(.86rem, 1.9cqw, 1.15rem); font-weight: 800; }
+.caller-journey-play .prince-result .caller-play-again { border: 2px solid #7a1d2a; background: #9b2c3d; color: #fff; box-shadow: none; }
+.caller-journey-play .prince-result .caller-result-home { border: 2px solid #b8892f; background: #fff8e1; color: #5a3410; }
+
+@keyframes htBob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+@keyframes htTremble { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+@keyframes htJoy { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-9px) rotate(2deg); } }
+@keyframes htGallop { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes htCrown { from { opacity: 0; translate: -50% -40px; scale: .4; } to { opacity: 1; translate: -50% 0; scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .gs-actor.ht-girl img, .gs-actor.ht-girl.is-nervous img, .gs-actor.ht-girl.is-chosen img, .gs-actor.ht-horse[data-run="side"] img, .ht-tiara { animation: none !important; }
+}

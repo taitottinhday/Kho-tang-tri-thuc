@@ -32,9 +32,10 @@
 }
 .ferry-card .game-card-scene::after {
   content: "";
+  display: block; /* caller-cinema.css ẩn ::after của mọi thẻ, thẻ đò cần hiện thầy lái đò */
   position: absolute;
   left: 18%;
-  bottom: 14%;
+  bottom: 10%;
   width: 24%;
   height: 62%;
   background: url("../assets/caller-do/thay-stand.webp") bottom center / contain no-repeat;

@@ -169,15 +169,30 @@ export function buildDetectiveClues(roster, target, randomIndex = secureIndex, m
   const targetEnd = lastLetter(target);
   const badgeNames = ['màu ngọc bích', 'màu hổ phách', 'màu hoa đào', 'màu mây bạc', 'màu lam'];
 
+  const givenName = student => fileName(student).split(/\s+/).at(-1) || '';
+  const targetGiven = givenName(target);
+
   function optionsFor(candidates) {
     const options = [];
     const add = (key, text, predicate) => {
       if (used.has(key)) return;
       const next = candidates.filter(predicate);
       if (next.some(student => student.id === target.id) && next.length < candidates.length) {
-        options.push({ key, text, next });
+        options.push({ key, text, next, kind: key.split('-')[0], backup: /^(badge|case)/.test(key) });
       }
     };
+    // manh mối dễ hiểu với học sinh: bạn nam/nữ, họ, tên gọi
+    if (target.group === 'nu' || target.group === 'nam') {
+      add('gender-' + target.group, target.group === 'nu' ? 'Người cần tìm là một bạn nữ.' : 'Người cần tìm là một bạn nam.', student => student.group === target.group);
+    }
+    if (targetStart) add('initial-is-' + targetStart, 'Họ bắt đầu bằng chữ ' + targetStart.toLocaleUpperCase('vi') + ' (bỏ dấu).', student => firstLetter(student) === targetStart);
+    if (targetGiven) {
+      const start = targetGiven[0];
+      add('given-start-' + start, 'Tên gọi bắt đầu bằng chữ ' + start.toLocaleUpperCase('vi') + ' (bỏ dấu).', student => givenName(student)[0] === start);
+      for (const other of new Set(candidates.map(student => givenName(student)[0]).filter(letter => letter && letter !== start))) {
+        add('given-not-' + other, 'Tên gọi không bắt đầu bằng chữ ' + other.toLocaleUpperCase('vi') + ' (bỏ dấu).', student => givenName(student)[0] !== other);
+      }
+    }
     const initials = [...new Set(candidates.map(firstLetter).filter(Boolean))];
     initials.filter(letter => letter !== targetStart).forEach(letter => {
       add('initial-not-' + letter, 'Chữ đầu của họ tên (bỏ dấu) khác ' + letter.toLocaleUpperCase('vi') + '.', student => firstLetter(student) !== letter);
@@ -215,13 +230,20 @@ export function buildDetectiveClues(roster, target, randomIndex = secureIndex, m
   }
 
   const desired = Math.max(3, Math.min(5, Number(maxClues) || 5));
+  let lastKind = '';
   while (clues.length < desired && remaining.length > 1) {
     const options = optionsFor(remaining);
     if (!options.length) break;
     const keepAtLeast = clues.length < 2 ? 3 : clues.length < desired - 1 ? 2 : 1;
     const safe = options.filter(option => option.next.length >= keepAtLeast);
     const choicePool = safe.length ? safe : options;
-    const choice = choicePool[randomIndex(choicePool.length)];
+    /* Chọn manh mối đáng nghe: bỏ con dấu / mã hồ sơ trừ khi hết cách; mỗi lần loại gần một nửa và đổi kiểu câu */
+    const informative = choicePool.filter(option => !option.backup);
+    const ideal = remaining.length / 2;
+    const score = option => Math.abs(option.next.length - ideal) + (option.kind === lastKind ? remaining.length * .15 : 0);
+    const ranked = (informative.length ? informative : choicePool).slice().sort((a, b) => score(a) - score(b));
+    const choice = ranked[randomIndex(Math.min(3, ranked.length))];
+    lastKind = choice.kind;
     used.add(choice.key);
     clues.push({ text: choice.text, remaining: choice.next.slice(), removed: remaining.filter(student => !choice.next.some(next => next.id === student.id)).map(student => student.id) });
     remaining = choice.next;

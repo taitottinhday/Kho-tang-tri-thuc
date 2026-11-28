@@ -394,3 +394,15 @@ Tham khảo: Khan Academy / Kahoot / Quizizz (học sinh cần giúp, bài sai n
 - Commit này KHÔNG gồm phần giao diện giáo viên/quản trị phiên c3 đang làm dở (từ `gv.js`, `index.html` chỉ lấy một dòng của mỗi tệp).
 - Đối chiếu lại với video rồi chỉnh thêm: giấy triệu tập (“Triệu tập em”, “Lên bảng trả bài ngay!”, nút “Gọi tiếp” / “Về xóm” – ở lại sân khấu, con dấu “Đã triệu tập”), bảng đen (nút “Sửa danh sách” đưa tới chỗ sửa tên), lời “Cô/Thầy ơi cứu em!” khi cá chép nhảy. Cảnh trả về `home` + `leave: 'stay' | 'list'` trong `resultText()`.
 - Chưa làm: nút “Cho bạn nghỉ, chở tiếp” trên bảng đen và chọn 4–5 bạn (đang giữ 1–3 như mọi trò).
+
+## Đợt 26 – Ba trò gọi tên đầu tiên có nhân vật hoạt động (28/11, phiên Claude -19 + Codex)
+- Thầy chê Hoàng tử / Phạt đền / Thám tử “chỉ là ảnh như truyện”, muốn nhân vật chạy nhảy như ba trò sau. Đã làm lại cả ba trên MỘT bộ sân khấu dùng chung: `giao-vien/caller-san-khau.mjs` + `.css` (máy quay phóng/lia, bóng thoại, chữ tượng thanh, chữ to, tối–sáng tập trung, pháo giấy, diễn viên `createActor`, `move`).
+- Hoàng tử: `caller-hoang-tu.mjs/css`, tranh `assets/caller-ht/` — ngựa phi (4 khung), tặng hồng nhầm công chúa, ngựa hí dẫn sang nhà bên, quỳ mời, mở chiếu chỉ có tên viết dần, công chúa đội vương miện.
+- Phạt đền: `caller-phat-den.mjs/css`, tranh `assets/caller-sp/` — cả đội xếp hàng, mỗi lượt một bạn bước ra, vài cú sút hỏng (thủ môn cản, dội cột, bay lên mây), cú cuối của bạn được chọn vào lưới.
+- Thám tử: `caller-tham-tu.mjs/css` (do Codex viết, Claude sửa lỗi ghép), tranh `assets/caller-tt/` — thám tử đi giữa lớp, ghim manh mối thật (`buildDetectiveClues`) lên bảng, các bạn bị loại ngồi xuống, soi kính lúp, đóng dấu.
+- Giao kèo mọi cảnh: `reset() / play(batch, decoys, {pace, wait, focus, status, eliminate}) / celebrate() / resultText(batch) / destroy()`; mọi khoảng chờ đi qua `wait()` để nút “Hiện kết quả” cắt ngang được. Tên được chọn có sẵn trước khi diễn.
+- Nhãn nhịp chơi đổi thành Nhanh / Vừa / Chậm (không trò nào còn diễn theo số phút). Sửa ảnh bìa thẻ: bỏ biểu tượng sót ở góc, hiện thầy lái đò.
+- Đã xoá: `caller-phim.mjs`, `caller-cinema.mjs`, `caller-*-art.mjs`, `caller-motion.mjs`, 21 khung tĩnh `assets/phim/goi/*.webp`, `tests/goi_khung.mjs`, `tests/goi_nhip.js` (thay bằng `tests/journeys_e2e.mjs`, nay kiểm cả 5 trò). `tests/teacher-games-browser.mjs` viết lại cho sân khấu mới.
+- `goi-hoc-sinh-core.mjs` → `buildDetectiveClues`: ưu tiên manh mối dễ hiểu (nam/nữ, họ, tên gọi, chữ trong tên), mỗi lần loại gần một nửa, không dùng “mã hồ sơ/con dấu” trừ khi hết cách. Giả lập 1.600 vụ (lớp 3–62): không manh mối sai.
+- `journeys_e2e.mjs` nay dò mỗi 150ms xem bóng thoại / chữ to / con dấu có đè lên nhau không (bắt buộc với 3 trò này).
+- Codex soát mã (chỉ đọc) tìm được lỗi rò `setInterval` khi bấm “Hiện kết quả” lúc nhân vật đang đi – đã sửa trong `caller-san-khau.mjs` (sân khấu giữ danh sách diễn viên, `clear()` dừng hết).

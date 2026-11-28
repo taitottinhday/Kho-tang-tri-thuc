@@ -1,0 +1,84 @@
+/* Sân khấu hoạt hình dùng chung (caller-san-khau.mjs). */
+.gs-scene { position: absolute; inset: 0; overflow: hidden; container-type: size; user-select: none; }
+.gs-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.gs-world > * { position: absolute; }
+.gs-scene img { max-width: none; }
+.gs-actor { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
+.gs-actor[hidden] { display: none; }
+.gs-actor img { display: block; translate: 0 var(--hop, 0px); }
+.gs-actor.is-flipped img { scale: -1 1; }
+.gs-name {
+  position: absolute; left: 50%; bottom: -14px; translate: -50% 0; z-index: 2; padding: 0 7px; white-space: nowrap;
+  border: 2px solid #4b3d31; border-radius: 7px; background: #fffdf4; color: #2a2620; font-size: var(--tag-size, 17px); font-weight: 850; line-height: 1.3;
+}
+.gs-hud { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.gs-bubble {
+  position: absolute; width: max-content; max-width: min(300px, 64cqw); transform: translate(-50%, -100%);
+  padding: 6px 13px; border: 2px solid #2f2b38; border-radius: 14px; background: #fff; color: #25222d;
+  font-size: clamp(.78rem, 1.75cqw, 1.18rem); font-weight: 800; line-height: 1.25; text-align: center;
+  box-shadow: 0 6px 12px #0b17263d; animation: gsBubble .24s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.gs-bubble::after {
+  content: ""; position: absolute; left: calc(50% - 7px); bottom: -8px; width: 12px; height: 12px;
+  border-right: 2px solid #2f2b38; border-bottom: 2px solid #2f2b38; background: inherit; transform: rotate(45deg);
+}
+.gs-bubble.is-kid { background: #fffdf0; font-size: clamp(.72rem, 1.5cqw, 1.02rem); }
+.gs-bubble.is-gold { border-color: #8d610a; background: #ffd94a; font-size: clamp(.9rem, 2.1cqw, 1.4rem); }
+.gs-bubble.is-hero { border-color: #1f4a8a; background: #eef5ff; }
+.gs-word {
+  position: absolute; transform: translate(-50%, -100%); white-space: nowrap; color: #ffdb3d; font-weight: 950;
+  font-size: clamp(1.35rem, 4.4cqw, 3rem); -webkit-text-stroke: 7px #6d3a0d; paint-order: stroke fill; animation: gsShake .17s ease-in-out infinite alternate;
+}
+.gs-word.is-big { font-size: clamp(1.7rem, 5.8cqw, 4rem); animation: gsGrow .9s ease-out both, gsShake .17s ease-in-out infinite alternate; }
+.gs-word.is-red { color: #ff6b6b; -webkit-text-stroke-color: #5b0f16; }
+.gs-banner-slot { position: absolute; left: 0; right: 0; top: 15%; z-index: 5; display: grid; justify-items: center; pointer-events: none; padding-inline: 8px; }
+.gs-banner {
+  max-width: 100%; color: #fff; font-weight: 950; font-size: clamp(1.4rem, 5.6cqw, 4.2rem); line-height: 1.12; text-align: center;
+  -webkit-text-stroke: clamp(5px, 1cqw, 11px) #292c55; paint-order: stroke fill; text-shadow: 0 6px 0 #1b1d3a66;
+  animation: gsBanner 1.25s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.gs-banner.is-gold { color: #ffd93d; }
+.gs-banner.is-red { color: #ff5a52; -webkit-text-stroke-color: #fff4d6; }
+.gs-banner.is-count { margin-top: 8cqh; font-size: clamp(3.2rem, 12cqw, 8.4rem); animation: gsCount .45s ease-out both; }
+.gs-banner.is-long { animation-duration: 2.1s; }
+.gs-shade {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .7s ease;
+  background: radial-gradient(circle at var(--eye-x, 50%) var(--eye-y, 55%), #0000 0, #0000 calc(var(--eye-r, 140px) * .7), #08102ac7 calc(var(--eye-r, 140px) * 1.55));
+}
+.gs-scene.is-spotlit .gs-shade { opacity: 1; }
+.gs-flash { position: absolute; inset: 0; z-index: 6; background: #fff; opacity: 0; pointer-events: none; }
+.gs-flash.is-on { animation: gsFlash .6s ease-out; }
+.gs-scene.is-quake .gs-world, .gs-scene.is-quake .gs-hud { animation: gsQuake .5s ease-out; }
+.gs-burst { position: absolute; width: 0; height: 0; }
+.gs-burst i { position: absolute; width: 9px; height: 16px; border-radius: 2px; animation: gsBurst 2.15s cubic-bezier(.15, .7, .35, 1) both; }
+.gs-fx { position: absolute; pointer-events: none; font-style: normal; }
+.gs-puff { width: 30px; height: 22px; border-radius: 50%; background: #f4f7fc; translate: -50% -50%; animation: gsPuff .75s ease-out forwards; }
+.gs-puff.is-grass { background: #b9e38c; }
+.gs-puff.is-dust { background: #f1e3c4; }
+.gs-float { translate: -50% -50%; font-size: 34px; animation: gsFloat 1.5s ease-out forwards; text-shadow: 0 2px 6px #0003; }
+.gs-tools { position: absolute; top: 48px; right: 12px; z-index: 8; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 46%; }
+.gs-tools:empty { display: none; }
+
+/* màn kết quả chung cho ba trò (kiểu riêng từng trò ở tệp của trò) */
+@keyframes gsBubble { from { opacity: 0; scale: .55; } to { opacity: 1; scale: 1; } }
+@keyframes gsShake { from { rotate: -3deg; } to { rotate: 3deg; } }
+@keyframes gsGrow { from { scale: .45; } to { scale: 1; } }
+@keyframes gsBanner { 0% { opacity: 0; scale: 1.9; } 20% { opacity: 1; scale: 1; } 82% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -24px; } }
+@keyframes gsCount { 0% { opacity: 0; scale: 1.7; } 35% { opacity: 1; scale: 1; } 100% { opacity: .2; scale: .85; } }
+@keyframes gsFlash { 0% { opacity: .85; } 25% { opacity: .15; } 40% { opacity: .55; } 100% { opacity: 0; } }
+@keyframes gsQuake { 0%, 100% { translate: 0 0; } 18% { translate: -9px 5px; } 36% { translate: 8px -6px; } 54% { translate: -6px -3px; } 72% { translate: 5px 3px; } }
+@keyframes gsBurst { 0% { translate: 0 0; opacity: 1; } 55% { translate: var(--dx) var(--dy); opacity: 1; } 100% { translate: var(--dx) calc(var(--dy) + 120px); rotate: var(--spin); opacity: 0; } }
+@keyframes gsPuff { from { opacity: .9; scale: .35; } to { opacity: 0; scale: 1.6; translate: -50% calc(-50% - 20px); } }
+@keyframes gsFloat { 0% { opacity: 0; scale: .5; } 25% { opacity: 1; scale: 1.15; } 100% { opacity: 0; translate: -50% calc(-50% - 90px); scale: 1; } }
+
+@media (max-width: 560px) {
+  .gs-banner-slot { top: 27%; }
+  .gs-banner { font-size: 22px; -webkit-text-stroke-width: 5px; }
+  .gs-banner.is-count { font-size: 56px; }
+  .gs-tools { top: 46px; right: 6px; max-width: 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-scene .gs-banner, .gs-scene .gs-bubble, .gs-scene .gs-word { animation: none !important; }
+  .gs-scene.is-quake .gs-world, .gs-scene.is-quake .gs-hud { animation: none !important; }
+  .gs-flash, .gs-burst { display: none; }
+}

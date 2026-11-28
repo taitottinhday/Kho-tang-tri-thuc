@@ -1,9 +1,11 @@
-import { createCinema } from './caller-phim.mjs';
+import { createPrinceGarden } from './caller-hoang-tu.mjs';
+import { createPenaltyStadium } from './caller-phat-den.mjs';
+import { createDetectiveOffice } from './caller-tham-tu.mjs';
 import { createUfoCinema } from './caller-ufo.mjs';
 import { createDuckVillage } from './caller-vit.mjs';
 import { createKnowledgeFerry } from './caller-do.mjs';
-import { makeRoster, parseNames, reserveDraw, completeDraw, restoreStudent, normalizeDailyState, buildDetectiveClues, secureShuffle } from './goi-hoc-sinh-core.mjs';
-const SPEEDS = [60, 90, 120]; // giây cho một lượt gọi – học sinh tiểu học cần đọc chậm
+import { makeRoster, parseNames, reserveDraw, completeDraw, restoreStudent, normalizeDailyState, secureShuffle } from './goi-hoc-sinh-core.mjs';
+const SPEEDS = [60, 90, 120]; // mã của ba nhịp Nhanh / Vừa / Chậm (giữ giá trị cũ để máy đã lưu không mất lựa chọn)
 const OLD_SPEED = { 10: 60, 15: 60, 20: 90, 25: 60, 35: 90 }; // máy đang lưu nhịp cũ → nhịp mới
 const PACE = { 60: 1, 90: 1.25, 120: 1.5 }; // nhịp chậm thì mỗi câu đứng lâu hơn
 
@@ -15,18 +17,18 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&a
 const gsap = window.gsap;
 const localDate = () => { const date = new Date(); return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-'); };
 const GAME = {
-  prince: { scope: 'girls', name: 'Hoàng tử cưỡi ngựa', subtitle: 'Khu vườn trước lâu đài', icon: '♘', scene: 'garden', start: 'Mở cổng khu vườn' },
-  penalty: { scope: 'boys', name: 'Sút phạt đền', subtitle: 'Trận cầu dưới ánh đèn', icon: '⚽', scene: 'stadium', start: 'Bắt đầu loạt sút' },
-  detective: { scope: 'all', name: 'Thám tử tìm nghi phạm', subtitle: 'Văn phòng hồ sơ bí ẩn', icon: '⌕', scene: 'office', start: 'Mở hồ sơ vụ án' },
-  ufo: { scope: 'all', name: 'UFO Trả bài', subtitle: 'Tín hiệu lạ trên bầu trời lớp mình', icon: '🛸', scene: 'ufo', start: 'Mở tín hiệu vũ trụ' },
-  postal: { scope: 'all', name: 'Đại úy Vịt triệu tập', subtitle: 'Cả xóm nín thở chờ tiếng gõ cửa', icon: '🦆', scene: 'postal', start: 'Cho Đại úy Vịt xuất phát', journey: createDuckVillage },
-  ferry: { scope: 'all', name: 'Lái đò tri thức', subtitle: 'Vượt sóng đưa cả lớp cập bến', icon: '⛵', scene: 'ferry', start: 'Khởi hành', journey: createKnowledgeFerry }
+  prince: { scope: 'girls', audience: 'Danh sách Nữ', name: 'Hoàng tử cưỡi ngựa', subtitle: 'Khu vườn trước lâu đài', icon: '♘', scene: 'palace', start: 'Mở cổng khu vườn', journey: createPrinceGarden },
+  penalty: { scope: 'boys', audience: 'Danh sách Nam', name: 'Sút phạt đền', subtitle: 'Trận cầu dưới ánh đèn', icon: '⚽', scene: 'pitch', start: 'Bắt đầu loạt sút', journey: createPenaltyStadium },
+  detective: { scope: 'all', audience: 'Danh sách cả lớp', name: 'Thám tử tìm nghi phạm', subtitle: 'Văn phòng hồ sơ bí ẩn', icon: '⌕', scene: 'sleuth', start: 'Mở hồ sơ vụ án', journey: createDetectiveOffice },
+  ufo: { scope: 'all', audience: 'Danh sách cả lớp', name: 'UFO Trả bài', subtitle: 'Tín hiệu lạ trên bầu trời lớp mình', icon: '🛸', scene: 'ufo', start: 'Mở tín hiệu vũ trụ' },
+  postal: { scope: 'all', audience: 'Danh sách cả lớp', name: 'Đại úy Vịt triệu tập', subtitle: 'Cả xóm nín thở chờ tiếng gõ cửa', icon: '🦆', scene: 'postal', start: 'Cho Đại úy Vịt xuất phát', journey: createDuckVillage },
+  ferry: { scope: 'all', audience: 'Danh sách cả lớp', name: 'Lái đò tri thức', subtitle: 'Vượt sóng đưa cả lớp cập bến', icon: '⛵', scene: 'ferry', start: 'Khởi hành', journey: createKnowledgeFerry }
 };
-const LINES = {
-  prince: ['Nên chọn ai đây ta…', '{name} à… hay là…', 'Bạn này cười xinh quá!', 'Ơ khoan đã, để ta nghĩ lại…', 'Gió vừa mách ta một điều bí mật…', 'Kỵ mã của ta đang phân vân rồi!'],
-  penalty: ['Quả phạt đền này cực kỳ quan trọng!', 'Sút về phía {name} à?!', 'Ồ không, đổi hướng rồi!', 'Thủ môn đang đoán sai hướng!', 'Bóng dội cột! Vẫn đang lăn…', 'Cả sân vận động nín thở nào!'],
-  detective: ['Có người sắp phải trả lời câu hỏi của cô giáo…', 'Hồ sơ {name} có gì đáng ngờ nhỉ?', 'Một manh mối nữa sắp được bật mí!', 'Hừm… ta nghĩ mình biết rồi…', 'Có thể là em sao? Khoan đã!', 'Kính lúp chưa nói lời cuối cùng!']
-};
+const gameCard = key => `
+          <button class="caller-game-card journey-card ${key}-card" data-open-game="${key}" type="button">
+            <span class="game-card-scene" aria-hidden="true"></span>
+            <span class="game-card-copy"><b>${GAME[key].name}</b><small>${GAME[key].audience}</small><span class="game-card-action" aria-hidden="true">↗</span></span>
+          </button>`;
 const PALETTES = [
   ['#f6b5a5', '#e97d75', '#553e4f'], ['#c2a0e9', '#7561c5', '#44356c'], ['#f5c98b', '#e78d4f', '#604754'],
   ['#98d7ca', '#359d91', '#344e61'], ['#a7c9f1', '#5a82ca', '#3d496c'], ['#f3a9c8', '#d76b9c', '#5c3f57'],
@@ -61,10 +63,8 @@ async function page(view) {
   let storyRun = null;
   let resultLeave = 'home'; // nút phụ trên thẻ kết quả đưa về đâu
   let historyExpanded = false;
-  let dialogueSequence = 0;
   let noiseBuffer = null;
   let disposed = false;
-  let lineDeck = {};
 
   view.innerHTML = `
     <main class="caller-page" id="teacherCallerGames">
@@ -74,27 +74,12 @@ async function page(view) {
         </header>
 
         <section class="caller-game-grid" aria-label="Chọn trò chơi">
-          <button class="caller-game-card prince-card" data-open-game="prince" type="button">
-            <span class="game-card-scene prince-scene" aria-hidden="true"><img class="caller-teaser-photo" src="../assets/phim/goi/ht-1.webp" alt="" decoding="async"></span>
-            <span class="game-card-copy"><b>Hoàng tử cưỡi ngựa</b><small>Danh sách Nữ</small><span class="game-card-action" aria-hidden="true">↗</span></span>
-          </button>
-          <button class="caller-game-card penalty-card" data-open-game="penalty" type="button">
-            <span class="game-card-scene stadium-scene" aria-hidden="true"><img class="caller-teaser-photo" src="../assets/phim/goi/sut-4.webp" alt="" decoding="async"></span>
-            <span class="game-card-copy"><b>Sút phạt đền</b><small>Danh sách Nam</small><span class="game-card-action" aria-hidden="true">↗</span></span>
-          </button>
-          <button class="caller-game-card detective-card" data-open-game="detective" type="button">
-            <span class="game-card-scene office-scene" aria-hidden="true"><img class="caller-teaser-photo" src="../assets/phim/goi/tt-6.webp" alt="" decoding="async"></span>
-            <span class="game-card-copy"><b>Thám tử tìm nghi phạm</b><small>Danh sách cả lớp</small><span class="game-card-action" aria-hidden="true">↗</span></span>
-          </button>
+          ${['prince', 'penalty', 'detective'].map(gameCard).join('')}
           <button class="caller-game-card ufo-card" data-open-game="ufo" type="button">
             <span class="game-card-scene ufo-card-scene" aria-hidden="true"><i class="ufo-card-beam"></i><i class="ufo-card-kid"></i><svg class="ufo-card-ship" viewBox="0 0 120 64"><ellipse cx="60" cy="28" rx="19" ry="17" fill="#bff3ff" opacity=".85"/><ellipse cx="60" cy="31" rx="9" ry="8.5" fill="#8fdc7c"/><ellipse cx="56.5" cy="30.5" rx="2.3" ry="3.1" fill="#1b2340"/><ellipse cx="63.5" cy="30.5" rx="2.3" ry="3.1" fill="#1b2340"/><path d="M8 40c9-11 27-16 52-16s43 5 52 16c-8 9-27 14-52 14S16 49 8 40Z" fill="#79b9dc" stroke="#effcff" stroke-width="2"/><g fill="#fff4a3"><circle cx="28" cy="44" r="2.6"/><circle cx="44" cy="48" r="2.6"/><circle cx="60" cy="49" r="2.6"/><circle cx="76" cy="48" r="2.6"/><circle cx="92" cy="44" r="2.6"/></g></svg></span>
             <span class="game-card-copy"><b>UFO Trả bài</b><small>Danh sách cả lớp</small><span class="game-card-action" aria-hidden="true">↗</span></span>
           </button>
-          ${Object.entries(GAME).filter(([, game]) => game.journey).map(([key, game]) => `
-            <button class="caller-game-card journey-card ${key}-card" data-open-game="${key}" type="button">
-              <span class="game-card-scene" aria-hidden="true"><span class="journey-card-mark">${game.icon}</span></span>
-              <span class="game-card-copy"><b>${game.name}</b><small>Danh sách cả lớp</small><span class="game-card-action" aria-hidden="true">↗</span></span>
-            </button>`).join('')}
+          ${['postal', 'ferry'].map(gameCard).join('')}
         </section>
 
         <section class="caller-setup-card" aria-label="Danh sách học sinh và thiết lập">
@@ -104,7 +89,7 @@ async function page(view) {
             <label class="caller-list-field boys-field"><span class="caller-list-label"><b>👦 Danh sách Nam</b><small><strong id="boysCount">0</strong> bạn</small></span><textarea id="boysNames" rows="5" placeholder="Dán hoặc nhập tên, mỗi dòng một bạn&#10;Ví dụ:&#10;Lê Minh Khang&#10;Phạm Gia Bảo"></textarea></label>
             <div class="caller-list-field all-field"><span class="caller-list-label"><b>🌟 Cả lớp</b><small><strong id="allCount">0</strong> bạn · tự gộp</small></span><pre id="allNamesPreview">Danh sách Nữ và Nam sẽ tự gộp ở đây.</pre></div>
           </div>
-          <div class="caller-common-settings"><div class="caller-choice"><span class="caller-setting-label">Gọi bao nhiêu bạn?</span><div class="caller-segment" data-setting="count"><button type="button" data-value="1">1 bạn</button><button type="button" data-value="2">2 bạn</button><button type="button" data-value="3">3 bạn</button></div></div><div class="caller-choice"><span class="caller-setting-label">Nhịp của lượt chơi</span><div class="caller-segment caller-speed" data-setting="seconds"><button type="button" data-value="60"><b>Vừa</b><small>1 phút</small></button><button type="button" data-value="90"><b>Chậm</b><small>1,5 phút</small></button><button type="button" data-value="120"><b>Hồi hộp</b><small>2 phút</small></button></div></div></div>
+          <div class="caller-common-settings"><div class="caller-choice"><span class="caller-setting-label">Gọi bao nhiêu bạn?</span><div class="caller-segment" data-setting="count"><button type="button" data-value="1">1 bạn</button><button type="button" data-value="2">2 bạn</button><button type="button" data-value="3">3 bạn</button></div></div><div class="caller-choice"><span class="caller-setting-label">Nhịp của lượt chơi</span><div class="caller-segment caller-speed" data-setting="seconds"><button type="button" data-value="60"><b>Nhanh</b><small>mặc định</small></button><button type="button" data-value="90"><b>Vừa</b><small>thong thả</small></button><button type="button" data-value="120"><b>Chậm</b><small>lớp nhỏ</small></button></div></div></div>
           <div class="caller-setup-foot"><span>🔒 Tên chỉ lưu trong trình duyệt này, không gửi lên máy chủ.</span><button id="clearLists" type="button">Xóa danh sách</button></div>
         </section>
 
@@ -113,7 +98,7 @@ async function page(view) {
       </section>
 
       <section class="caller-play" id="callerPlay" hidden>
-        <header class="caller-play-top"><button class="caller-home-button" id="backHome" type="button">← Chọn trò khác</button><div class="caller-play-title"><span id="playGameIcon">✦</span><div><b id="playGameName"></b><small id="playGameSubtitle"></small></div></div><div class="caller-play-tools"><label class="caller-count-live"><span>Số bạn</span><select id="liveCount"><option value="1">1 bạn</option><option value="2">2 bạn</option><option value="3">3 bạn</option></select></label><label class="caller-count-live"><span>Nhịp chơi</span><select id="liveSpeed"><option value="60">Vừa · 1 phút</option><option value="90">Chậm · 1,5 phút</option><option value="120">Hồi hộp · 2 phút</option></select></label><label class="caller-sound"><input type="checkbox" id="soundToggle"><span>♫</span><b>Âm thanh</b></label><button class="caller-tool-icon" id="fullscreenToggle" type="button" title="Toàn màn hình">⛶</button></div></header>
+        <header class="caller-play-top"><button class="caller-home-button" id="backHome" type="button">← Chọn trò khác</button><div class="caller-play-title"><span id="playGameIcon">✦</span><div><b id="playGameName"></b><small id="playGameSubtitle"></small></div></div><div class="caller-play-tools"><label class="caller-count-live"><span>Số bạn</span><select id="liveCount"><option value="1">1 bạn</option><option value="2">2 bạn</option><option value="3">3 bạn</option></select></label><label class="caller-count-live"><span>Nhịp chơi</span><select id="liveSpeed"><option value="60">Nhanh</option><option value="90">Vừa</option><option value="120">Chậm</option></select></label><label class="caller-sound"><input type="checkbox" id="soundToggle"><span>♫</span><b>Âm thanh</b></label><button class="caller-tool-icon" id="fullscreenToggle" type="button" title="Toàn màn hình">⛶</button></div></header>
         <section class="caller-stage" id="gameStage" aria-label="Sân khấu hoạt hình">
           <div class="caller-cinema" id="callerCinema">
           <div class="caller-cinema-world" aria-hidden="true">
@@ -129,8 +114,6 @@ async function page(view) {
           <strong class="caller-cinema-signal" aria-hidden="true"></strong>
           <aside class="caller-cinema-evidence" hidden aria-live="polite"><b></b><span></span></aside>
           <div class="caller-stage-topline"><span class="caller-stage-chip"><i></i><b id="stageTheme">VƯỜN CỔ TÍCH</b></span><span id="stageStatus">Sân khấu đã sẵn sàng</span><button id="roundProgress" type="button">Lượt <b>0</b>/<i>0</i> · <u>Làm mới</u></button></div>
-          <div class="caller-dialogue" id="dialogueBox"><span class="caller-dialogue-avatar" id="dialogueAvatar">✦</span><p id="dialogueText">Chọn nút bên dưới để bắt đầu câu chuyện nhé!</p><span class="dialogue-tail"></span></div>
-          <div class="caller-slow-overlay" id="slowOverlay"><span>✦</span><b>KHOẢNH KHẮC QUYẾT ĐỊNH</b><i></i></div>
           <div class="caller-result-overlay" id="resultOverlay" hidden><div class="caller-result-rays"></div><div class="caller-result-card" role="region" aria-labelledby="resultHeading"><span class="caller-result-eyebrow" id="resultEyebrow">HỒ SƠ ĐÃ MỞ</span><span class="caller-result-icon" id="resultIcon">🌟</span><b id="resultHeading" tabindex="-1" aria-describedby="resultNames resultCaption">Đã tìm ra!</b><div class="caller-result-names" id="resultNames"></div><small id="resultCaption">Mời bạn lên trả lời câu hỏi của cô giáo!</small><div class="caller-result-actions"><button id="playAgain" class="caller-play-again" type="button">Chơi lại ↻</button><button id="resultHome" class="caller-result-home" type="button">Về màn hình chính</button></div></div><div class="caller-confetti" id="confetti" aria-hidden="true"></div></div>
           <div class="caller-stage-vignette"></div>
           </div>
@@ -158,9 +141,6 @@ async function page(view) {
   }
   const startButton = $('#startStory', root);
   const skipButton = $('#skipStory', root);
-  const liveSpeed = $('#liveSpeed', root);
-  const storySpeedLabels = Array.from(liveSpeed.options, option => option.textContent);
-  const shortSpeedLabels = ['Nhanh', 'Vừa', 'Chậm'];
   const savedSound = $('#soundToggle', root);
   $('#girlsNames', root).value = settings.lists.girls;
   $('#boysNames', root).value = settings.lists.boys;
@@ -321,10 +301,6 @@ async function page(view) {
     if (crypto?.getRandomValues) { const max = 0x100000000 - 0x100000000 % length; const word = new Uint32Array(1); do { crypto.getRandomValues(word); } while (word[0] >= max); return word[0] % length; }
     return Math.floor(Math.random() * length);
   }
-  const pickLine = (game, name = '') => {
-    if (!lineDeck[game]?.length) lineDeck[game] = secureShuffle(LINES[game]);
-    return lineDeck[game].pop().replaceAll('{name}', name || '…');
-  };
   function delay(ms) {
     const signal = storyRun?.controller.signal;
     return new Promise((resolve, reject) => {
@@ -428,6 +404,10 @@ async function page(view) {
       doorKnock() {
         [0, .16, .33].forEach((when, index) => tone(130 + index * 7, .105, .057 * strength, 'triangle', when));
       },
+      neigh() { [0, .12, .24].forEach((when, i) => tone(520 - i * 70, .16, .03, 'sawtooth', when)); noise(.3, .07, 1900, 1.4); },
+      sparkle() { [1319, 1568, 1976, 2349].forEach((note, i) => tone(note, .22, .018, 'sine', i * .07)); },
+      cheer() { noise(1.3, .16, 900, .5); noise(.9, .09, 1800, .7); },
+      drumroll() { for (let i = 0; i < 14; i++) tone(120 + (i % 2) * 14, .07, .03 + i * .0012, 'triangle', i * .075); },
       riverWave() { noise(.75, .18, 480, .42); noise(.46, .10, 1250, .6); },
       bikeEngine() { [0, .09, .18, .27].forEach(when => tone(86 + Math.random() * 14, .07, .022, 'sawtooth', when)); },
       brake() { tone(1320, .22, .014, 'sawtooth'); noise(.3, .12, 2100, 1.4); },
@@ -465,62 +445,6 @@ async function page(view) {
     };
     effects[effect]?.();
   }
-  /* Thời gian đọc cho học sinh tiểu học: tính theo số TIẾNG trong câu (lớp 1 đọc chậm). */
-  function readTime(text) {
-    const words = String(text).trim().split(/\s+/).filter(Boolean).length;
-    return Math.round(Math.min(8000, Math.max(2600, 1600 + words * 480)) * (PACE[settings.seconds] || 1));
-  }
-  let lineUntil = 0, dialogueChain = Promise.resolve(), dialogueEpoch = 0;
-  /* Xếp hàng lời thoại: câu sau chỉ hiện khi câu trước đã đứng đủ thời gian đọc. Rời trò / bấm “Hiện kết quả” thì bỏ hàng chờ. */
-  function typeDialogue(text, duration = 520) {
-    const epoch = dialogueEpoch, signal = storyRun?.controller.signal;
-    const run = dialogueChain.then(async () => {
-      if (epoch !== dialogueEpoch || signal?.aborted) return;
-      const wait = lineUntil - performance.now();
-      if (wait > 0) await new Promise(resolve => { const t = setTimeout(resolve, wait); signal?.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true }); });
-      if (epoch !== dialogueEpoch || signal?.aborted) return;
-      await typeNow(text, Math.max(duration, Math.min(2200, Array.from(String(text)).length * 40)));
-      lineUntil = performance.now() + readTime(text);
-    });
-    dialogueChain = run.catch(() => {});
-    return run;
-  }
-  async function typeNow(text, duration) {
-    const sequence = ++dialogueSequence;
-    const box = $('#dialogueBox', root); const target = $('#dialogueText', root);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { target.textContent = text; return; }
-    box.classList.remove('is-speaking'); void box.offsetWidth; box.classList.add('is-speaking');
-    target.textContent = '';
-    const letters = Array.from(text);
-    const began = performance.now();
-    const signal = storyRun?.controller.signal;
-    return new Promise(resolve => {
-      let frameId;
-      function finish() {
-        cancelAnimationFrame(frameId);
-        signal?.removeEventListener('abort', finish);
-        resolve();
-      }
-      function frame(now) {
-        if (sequence !== dialogueSequence || disposed || !root.isConnected) { finish(); return; }
-        const progress = Math.min(1, (now - began) / duration);
-        target.textContent = progress === 1 ? text : letters.slice(0, Math.ceil(letters.length * progress)).join('');
-        if (progress === 1) finish();
-        else frameId = requestAnimationFrame(frame);
-      }
-      if (signal?.aborted) { resolve(); return; }
-      signal?.addEventListener('abort', finish, { once: true });
-      frameId = requestAnimationFrame(frame);
-    });
-  }
-  /* Lời thoại phải ĐỌC KỊP: gõ chữ vừa phải rồi đứng yên một lúc (câu dài đứng lâu hơn) trước khi sang nhịp sau.
-     Nhịp “Hồi hộp” giữ lâu hơn; nút “Hiện kết quả” vẫn cắt ngang được ngay. */
-  async function say(text, duration) {
-    const signal = storyRun?.controller.signal;
-    await typeDialogue(text, duration || 520);
-    signal?.throwIfAborted();
-    await delay(Math.max(0, lineUntil - performance.now())); // đứng yên cho cả lớp đọc xong
-  }
   function setEmotion(students, className = 'is-candidate') {
     $$('.caller-student', board).forEach(tile => tile.classList.remove('is-candidate', 'is-winner', 'is-pointed'));
     if (activeGame !== 'detective') $$('.caller-student', board).forEach(tile => tile.classList.remove('is-eliminated'));
@@ -528,14 +452,6 @@ async function page(view) {
       const tile = $('.caller-student[data-id="' + CSS.escape(student.id) + '"]', board);
       if (tile) tile.classList.add(className);
     });
-  }
-  async function spotlight(duration = 1100, action) {
-    gameStage.classList.add('is-slow');
-    if (scene) scene.setSlow(true);
-    action?.();
-    await delay(duration);
-    gameStage.classList.remove('is-slow');
-    if (scene) scene.setSlow(false);
   }
   /* tên hiện lần lượt từng chữ (tách theo kí tự tiếng Việt đủ dấu, vẫn xuống dòng theo từ như chữ thường) */
   function typeOut(node) {
@@ -556,8 +472,7 @@ async function page(view) {
     const overlay = $('#resultOverlay', root);
     overlay.classList.toggle('ufo-result', isUfo);
     overlay.classList.toggle('journey-result', isJourney);
-    overlay.classList.toggle('postal-result', activeGame === 'postal');
-    overlay.classList.toggle('ferry-result', activeGame === 'ferry');
+    for (const key of Object.keys(GAME)) overlay.classList.toggle(key + '-result', activeGame === key);
     $('#resultEyebrow', root).textContent = story ? story.eyebrow : activeGame === 'detective' ? 'HỒ SƠ ĐÃ MỞ' : activeGame === 'penalty' ? 'BẢNG TỈ SỐ VỪA SÁNG' : activeGame === 'ufo' ? 'UFO ĐÃ CHỌN · LÊN TRẢ BÀI' : 'LỜI MỜI TỪ LÂU ĐÀI';
     $('#resultIcon', root).textContent = meta.icon;
     $('#resultIcon', root).hidden = isUfo;
@@ -597,156 +512,10 @@ async function page(view) {
     const colors = ['#ffe47b', '#ff91a7', '#8fe1d0', '#9bc8ff', '#c3a4ff', '#fff4db'];
     $('#confetti', root).innerHTML = Array.from({ length: 42 }, (_, index) => '<i style="--confetti-x:' + randomIndex(100) + '%;--confetti-delay:' + (randomIndex(600) / 1000) + 's;--confetti-color:' + colors[index % colors.length] + ';--confetti-turn:' + (randomIndex(700) - 350) + 'deg"></i>').join('');
   }
-  async function focusOn(student, className = 'is-candidate', wait = 420) {
-    setEmotion([student], className);
-    const tile = $('.caller-student[data-id="' + CSS.escape(student.id) + '"]', board);
-    if (tile && gsap) gsap.fromTo(tile, { scale: .94, y: 5 }, { scale: 1.08, y: -4, duration: .34, ease: 'back.out(2)', yoyo: true, repeat: 1 });
-    scene?.travel(student, className === 'is-pointed');
-    await delay(wait);
-  }
-  async function interlude(game, name, wait = 650) {
-    const began = performance.now();
-    await say(pickLine(game, name), Math.min(540, wait));
-    tone(game === 'penalty' ? 440 : game === 'detective' ? 310 : 660, .08, .025, 'sine');
-    await delay(Math.max(50, wait - (performance.now() - began)));
-  }
-
-  async function playPrince(batch, pool, totalMs, timeLeft) {
-    scene?.enter();
-    await say('Nghe tiếng kèn gọi rồi! Cổng vườn đang mở…', 660); tone(880, .35, .04, 'triangle');
-    await delay(totalMs * .09);
-    const direct = randomIndex(3) === 0;
-    const decoys = secureShuffle(pool.filter(student => !batch.some(winner => winner.id === student.id))).slice(0, Math.min(3, pool.length - batch.length));
-    const route = direct ? batch.slice(0, 1) : decoys.slice(0, Math.min(2 + randomIndex(2), decoys.length));
-    const beats = Math.max(1, route.length + batch.length);
-    const beat = Math.max(340, totalMs * .5 / beats);
-    for (const student of route) {
-      await focusOn(student, 'is-candidate', beat * .42);
-      await interlude('prince', student.name, beat * .56);
-      if (!direct) { const tile = $('.caller-student[data-id="' + CSS.escape(student.id) + '"]', board); tile?.classList.add('is-relieved'); await delay(beat * .18); tile?.classList.remove('is-relieved'); }
-    }
-    if (!direct && decoys.length) { await say('À không, ta đổi ý rồi! Ngựa con, quay lại nào!', 560); tone(260, .24, .045, 'triangle'); if (scene) scene.turnBack(); await delay(beat * .42); }
-    else { await say('Ta đã chọn được rồi… nhưng còn một bí mật!', 550); if (scene) scene.turnBack(); await delay(beat * .4); }
-    await spotlight(1250, () => scene?.travel(batch[0], true));
-    for (let index = 0; index < batch.length; index++) {
-      const winner = batch[index];
-      if (index > 0) { await say('Một hoàng tử khác phi vào khu vườn để đón bạn tiếp theo!', 440); if (scene) scene.newPrince(index); await delay(300); }
-      if (index === 0) setEmotion([winner], 'is-pointed');
-      else await focusOn(winner, 'is-pointed', Math.max(320, beat * .42));
-      await say('Nàng ' + winner.name + ' có đồng ý cùng ta trả lời câu hỏi không?', 650);
-      const mountMs = scene?.winner(makeAvatar(winner), winner) || 0;
-      tone(700, .2, .04, 'triangle'); await delay(Math.max(590, mountMs, beat * .35));
-    }
-    await delay(Math.max(0, timeLeft() - 1215));
-    await delay(scene?.depart() || 0);
-  }
-
-  async function playPenalty(batch, pool, totalMs, timeLeft) {
-    scene?.enter();
-    await say('Trận đấu đang ở phút quyết định… Đặt bóng nào!', 620); tone(190, .22, .04, 'square');
-    const decoys = secureShuffle(pool.filter(student => !batch.some(winner => winner.id === student.id)));
-    const reactions = ['Đổi chân rồi!', 'Bóng dội cột! Vẫn đang lăn…', 'Thủ môn đổ người! Bóng tuột tay mất rồi!'];
-    let aim = randomIndex(Math.max(1, decoys.length));
-    for (let index = 0; index < batch.length; index++) {
-      /* mỗi cú sút thật có 1–4 cú sút lừa tuỳ thời gian; mỗi cú lừa khoảng 11 giây kể cả lúc đọc */
-      const kicksLeft = batch.length - index;
-      const fakes = Math.max(1, Math.min(4, Math.floor((timeLeft() / kicksLeft - 9000) / 11000)));
-      for (let f = 0; f < fakes; f++) {
-        const falseAim = decoys.length ? decoys[aim++ % decoys.length] : batch[index];
-        scene?.prepareShot();
-        await say(f === 0 ? 'Cầu thủ lùi lại… thủ môn đang đoán hướng sút!' : 'Lại lùi lấy đà… cả sân im phăng phắc!', 480);
-        setEmotion([falseAim], 'is-candidate');
-        scene?.travel(falseAim);
-        await say('Sút về phía ' + falseAim.name + ' à?!', 400);
-        const trick = randomIndex(3);
-        scene?.fakeShot(trick);
-        await delay(trick === 0 ? 450 : 1150);
-        await say(reactions[trick], 290);
-      }
-      if (index === batch.length - 1) {
-        if (timeLeft() > 9000) {
-          await say('Cả sân đang nín thở chờ cú sút cuối…', 490);
-          await delay(Math.max(0, timeLeft() - 6500));
-        }
-        await spotlight(1540, () => scene?.scoreShot(index, true, batch[index]));
-      } else {
-        scene?.scoreShot(index, false, batch[index]);
-        await delay(Math.max(2600, scene?.revealWait?.() || 0)); // đủ lâu để đọc tên trước cú sút sau
-      }
-      setEmotion([batch[index]], 'is-pointed');
-    }
-    await say('VÀOOOO! Người được gọi chính là…', 650);
-  }
-
-  async function playDetective(batch, pool, totalMs) {
-    scene?.enter();
-    await say('Có một bí mật trong lớp này… thám tử bắt đầu điều tra!', 560);
-    const clueCount = Math.max(3, Math.min(5, Math.floor(totalMs / Math.max(1, batch.length) / 1250)));
-    const caseTime = (totalMs - 2350) / batch.length;
-    const clueTime = Math.max(445, (caseTime - 900) / clueCount);
-    for (let caseIndex = 0; caseIndex < batch.length; caseIndex++) {
-      const target = batch[caseIndex];
-      const previousWinners = new Set(batch.slice(0, caseIndex).map(student => student.id));
-      const casePool = pool.filter(student => !previousWinners.has(student.id));
-      const { clues } = buildDetectiveClues(casePool, target, randomIndex, clueCount);
-      if (clues.length < 3) {
-        const lengthOf = student => Array.from(student.name).length;
-        const wordsOf = student => student.name.trim().split(/\s+/).length;
-        const details = [
-          ['Họ tên có ' + wordsOf(target) + ' tiếng.', student => wordsOf(student) === wordsOf(target)],
-          ['Tên có ' + lengthOf(target) + ' kí tự.', student => lengthOf(student) === lengthOf(target)],
-          ['Hồ sơ mang mã ' + target.caseCode + '.', student => student.caseCode === target.caseCode]
-        ];
-        for (const [text, matches] of details) {
-          if (clues.length === 3) break;
-          const previous = clues.at(-1)?.remaining || casePool;
-          clues.push({ text, remaining: previous.filter(matches) });
-        }
-      }
-      const candidateIds = new Set(casePool.map(student => student.id));
-      let survivors = casePool;
-      let consideredDecoy = false;
-      async function considerDecoy() {
-        const decoy = survivors.find(student => student.id !== target.id);
-        if (!decoy || consideredDecoy) return;
-        consideredDecoy = true;
-        await focusOn(decoy, 'is-candidate', 330);
-        scene?.falseClue();
-        await say('Khoan, xem kỹ hồ sơ này nào…', 320);
-      }
-      for (const [index, clue] of clues.entries()) {
-        if (clue.remaining.length === 1) await considerDecoy();
-        const clueBegan = performance.now();
-        await say('Manh mối ' + (index + 1) + ': ' + clue.text, Math.min(530, clueTime * .68));
-        scene?.stampClue(clue);
-        survivors = clue.remaining;
-        const survivorIds = new Set(survivors.map(student => student.id));
-        $$('.caller-student', board).forEach(tile => {
-          if (candidateIds.has(tile.dataset.id) && !survivorIds.has(tile.dataset.id)) tile.classList.add('is-eliminated');
-        });
-        setEmotion(survivors.length > 1 ? [survivors[randomIndex(survivors.length)]] : []);
-        await delay(Math.max(600, clueTime - (performance.now() - clueBegan)));
-      }
-      await considerDecoy();
-      if (caseIndex === batch.length - 1) {
-        await spotlight(1180, () => { setEmotion([target], 'is-pointed'); scene?.travel(target, true); });
-        scene?.confirmSuspect?.(target);
-        await say('Đã tìm ra rồi! Mở hồ sơ nào…', 510);
-      } else {
-        await focusOn(target, 'is-pointed', 270);
-        scene?.confirmSuspect?.(target);
-        await delay(Math.max(320, scene?.revealWait?.() || 0)); // đọc xong hồ sơ mới sang vụ án kế
-        $$('.caller-student', board).forEach(tile => tile.classList.remove('is-eliminated', 'is-candidate', 'is-pointed'));
-        scene?.nextCase();
-      }
-    }
-  }
-
   function presentDraw(draw, batch, revealedEarly = false) {
     if (!root.isConnected || disposed || !completeDraw(settings.daily, draw.id)) return;
     persist();
     updateHomeHistoryAndStats();
-    if (revealedEarly) $('#dialogueText', root).textContent = 'Mời các bạn xem kết quả của lượt này.';
     reveal(batch);
     $('#stageStatus', root).textContent = remaining(GAME[activeGame].scope).length
       ? 'Đã công bố kết quả!'
@@ -763,7 +532,7 @@ async function page(view) {
       try { scene?.reset(); }
       catch (error) { console.warn('Could not reset the animation', error); }
     }
-    gameStage.classList.remove('is-running', 'is-slow');
+    gameStage.classList.remove('is-running');
     presentDraw(run.draw, run.batch, revealedEarly);
   }
 
@@ -787,37 +556,24 @@ async function page(view) {
     const batch = draw.students.map(student => restoreStudent(student, pool));
     const run = { draw, batch, controller: new AbortController() };
     storyRun = run;
-    lineDeck = {};
     persist();
     busy = true; updateGameStats();
     gameStage.classList.add('is-running');
     $('#resultOverlay', root).hidden = true; $('#resultOverlay', root).classList.remove('is-shown');
-    $('#slowOverlay', root).classList.remove('is-active'); gameStage.classList.remove('is-slow');
     renderRoster(); setEmotion([]);
     $('#stageStatus', root).textContent = draw.game === 'ufo' ? 'UFO đang tìm tín hiệu…' : 'Câu chuyện đang bắt đầu…';
     if (savedSound.checked) { soundContext(); startMusic(); }
     try {
       scene?.reset();
-      if (draw.game === 'ufo' || meta.journey) {
-        const winnerIds = new Set(batch.map(student => student.id));
-        const decoys = secureShuffle(pool.filter(student => !winnerIds.has(student.id)));
-        await scene.play(batch, decoys, {
-          pace: PACE[settings.seconds] || 1,
-          wait: delay,
-          focus: (student, mood) => setEmotion(student ? [student] : [], mood),
-          status: text => { if (storyRun === run) $('#stageStatus', root).textContent = text; }
-        });
-      } else {
-        const begin = performance.now();
-        const totalMs = settings.seconds * 1000;
-        const timeLeft = () => totalMs - (performance.now() - begin);
-        if (draw.game === 'prince') await playPrince(batch, pool, totalMs, timeLeft);
-        if (draw.game === 'penalty') await playPenalty(batch, pool, totalMs, timeLeft);
-        if (draw.game === 'detective') await playDetective(batch, pool, totalMs);
-        await delay(scene?.revealWait?.() || 0);
-        const remainder = timeLeft();
-        if (remainder > 0) await delay(remainder);
-      }
+      const winnerIds = new Set(batch.map(student => student.id));
+      const decoys = secureShuffle(pool.filter(student => !winnerIds.has(student.id)));
+      await scene.play(batch, decoys, {
+        pace: PACE[settings.seconds] || 1,
+        wait: delay,
+        focus: (student, mood) => setEmotion(student ? [student] : [], mood),
+        status: text => { if (storyRun === run) $('#stageStatus', root).textContent = text; },
+        eliminate: ids => ids.forEach(id => $('.caller-student[data-id="' + CSS.escape(id) + '"]', board)?.classList.add('is-eliminated'))
+      });
       finishStory(run);
     } catch (error) {
       if (run.controller.signal.aborted || disposed) return;
@@ -831,32 +587,26 @@ async function page(view) {
     if (scene) { scene.destroy(); scene = null; }
     placeBoardForGame(key);
     activeGame = key;
-    dialogueSequence++; dialogueEpoch++; lineUntil = 0;
     const meta = GAME[key];
     home.hidden = true; play.hidden = false;
     $('#playGameIcon', root).textContent = meta.icon;
     $('#playGameName', root).textContent = meta.name;
     $('#playGameSubtitle', root).textContent = meta.subtitle;
-    const speedLabels = key === 'ufo' || meta.journey ? shortSpeedLabels : storySpeedLabels;
-    Array.from(liveSpeed.options).forEach((option, index) => { option.textContent = speedLabels[index]; });
     $('#stageTheme', root).textContent = key === 'prince' ? 'KHU VƯỜN TRƯỚC LÂU ĐÀI' : key === 'penalty' ? 'SÂN VẬN ĐỘNG ĐÊM' : key === 'detective' ? 'VĂN PHÒNG THÁM TỬ' : meta.name.toLocaleUpperCase('vi');
-    $('#dialogueAvatar', root).textContent = key === 'prince' ? '♘' : key === 'penalty' ? '⚽' : key === 'detective' ? '⌕' : '🛸';
-    $('#dialogueText', root).textContent = key === 'prince' ? 'Gió đang lay cờ trên tháp… ai sẽ được mời lên ngựa?' : key === 'penalty' ? 'Khán đài đã sáng đèn. Cầu thủ đang đặt bóng…' : key === 'detective' ? 'Mưa rơi ngoài cửa sổ. Một vụ án mới bắt đầu…' : 'Bầu trời đêm vừa nhận được một tín hiệu lạ…';
     $('#resultOverlay', root).hidden = true; $('#resultOverlay', root).classList.remove('is-shown');
     gameStage.className = 'caller-stage scene-' + meta.scene;
-    play.classList.toggle('caller-journey-play', Boolean(meta.journey));
+    play.classList.toggle('caller-journey-play', key !== 'ufo');
     renderRoster();
     const cinema = $('#callerCinema', root);
-    if (key === 'ufo') scene = createUfoCinema(cinema, board, { sound: soundEffect });
-    else if (meta.journey) scene = meta.journey(cinema, { avatar: makeAvatar, sound: soundEffect, roster: getGameRoster });
-    else scene = createCinema(cinema, meta.scene, { gsap, sound: soundEffect });
+    scene = key === 'ufo'
+      ? createUfoCinema(cinema, board, { sound: soundEffect })
+      : meta.journey(cinema, { avatar: makeAvatar, sound: soundEffect, roster: getGameRoster });
     updateGameStats();
     if (savedSound.checked) startMusic();
   }
   function goHome() {
     if (busy) return;
     stopMusic();
-    dialogueSequence++; dialogueEpoch++; lineUntil = 0;
     if (scene) { scene.destroy(); scene = null; }
     placeBoardForGame('home');
     activeGame = ''; play.hidden = true; home.hidden = false; setRoster();
@@ -880,7 +630,6 @@ async function page(view) {
     if (busy || !activeGame) return;
     settings.daily.round = { girls: [], boys: [], all: [] };
     persist(); renderRoster(); updateGameStats();
-    if (activeGame !== 'ufo' && !GAME[activeGame].journey) await typeDialogue('Một lượt mới bắt đầu! Các bạn sẵn sàng chưa?', 420);
   }
   function refreshToday() {
     if (busy) return;
