@@ -82,7 +82,9 @@ async function main() {
     const caught = await answer(browser, false, false);
     assert(caught.caught && caught.caughtClass && !caught.escaped && caught.gap === 0, 'câu sai thứ ba làm sói bắt kịp');
     assert(caught.continueLabel === 'Xem kết quả' && caught.continueDisabled, 'chờ cảnh bắt kịp trước khi xem kết quả');
-    await browser.sleep(780);
+    // chờ hiệu ứng “sói bắt kịp” diễn xong (≈0,9 giây; máy bận thì lâu hơn) thay vì ngủ đúng một khoảng rồi chấm
+    await browser.eval(`for (let i = 0; i < 80; i++) { const o = document.querySelector('[data-chase-outcome]'); if (!document.querySelector('#plCont').disabled && o && getComputedStyle(o).opacity === '1') break; await new Promise(r => setTimeout(r, 50)); } return 1;`);
+    await browser.sleep(150);
     const stopped = await browser.eval(`return {
       banner:document.querySelector('[data-chase-outcome]').textContent,
       opacity:getComputedStyle(document.querySelector('[data-chase-outcome]')).opacity,
