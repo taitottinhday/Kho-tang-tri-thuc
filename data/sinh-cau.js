@@ -281,13 +281,15 @@
     var s0 = frame.replace(/\{ai\}/g, 'em').replace(/\{nguoi\}/g, 'mẹ').replace(/\{so\}/g, 'hai');
     return (s0.charAt(0).toUpperCase() + s0.slice(1)).replace('~', word);
   }
+  /* “khung” = câu gốc còn nguyên chỗ {ai} {nguoi} {so}: các bản chỉ khác tên người, số đếm có cùng một khung,
+     app.js coi đó là CÙNG một câu hỏi nên không hỏi lại trong một đề và các mức sau ưu tiên câu khác. */
   function chonItem(frame, blanked, dapAn, sai) {
-    var o = { loai: 'chon', dapAn: dapAn, luaChon: [dapAn].concat(sai), sinh: true };
+    var o = { loai: 'chon', dapAn: dapAn, luaChon: [dapAn].concat(sai), sinh: true, khung: frame.replace('~', blanked.replace('___', dapAn)) };
     Object.defineProperty(o, 'de', { enumerable: true, get: function () { return fill(frame).replace('~', blanked); } });
     return o;
   }
   function loiItem(frame, tuSai, tuDung) {
-    var o = { loai: 'timLoi', tuSai: tuSai, tuDung: tuDung, sinh: true };
+    var o = { loai: 'timLoi', tuSai: tuSai, tuDung: tuDung, sinh: true, khung: frame.replace('~', tuDung) };
     Object.defineProperty(o, 'cau', { enumerable: true, get: function () { return sentenceWith(frame, tuSai); } });
     return o;
   }
@@ -321,7 +323,7 @@
   // Tìm lỗi với tên riêng: chữ sai là TIẾNG CUỐI viết thường (“Đà nẵng” → chạm “nẵng”), để chạm được từng chữ
   function loiName(frame, name) {
     var w = name.split(' '), last = w[w.length - 1], wrongName = w.slice(0, -1).concat(lower(last)).join(' ');
-    var o = { loai: 'timLoi', tuSai: lower(last), tuDung: last, sinh: true };
+    var o = { loai: 'timLoi', tuSai: lower(last), tuDung: last, sinh: true, khung: frame.replace('~', name) };
     Object.defineProperty(o, 'cau', { enumerable: true, get: function () {
       for (var k = 0; k < 12; k++) {
         var c = fill(frame).replace('~', wrongName), p = c.indexOf(wrongName) + wrongName.length - last.length;
@@ -350,5 +352,5 @@
     DOAN_THEM[g].forEach(function (p) { if (list.indexOf(p) < 0) list.push(p); });
   });
 
-  window.SINH_CAU = { fill: fill, kho: KHO };
+  window.SINH_CAU = { fill: fill, kho: KHO, chuDoi: AI.concat(NGUOI, SO) }; // chuDoi: những chữ bộ sinh câu tự thay đổi
 })();

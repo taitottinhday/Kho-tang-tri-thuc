@@ -406,3 +406,10 @@ Tham khảo: Khan Academy / Kahoot / Quizizz (học sinh cần giúp, bài sai n
 - `goi-hoc-sinh-core.mjs` → `buildDetectiveClues`: ưu tiên manh mối dễ hiểu (nam/nữ, họ, tên gọi, chữ trong tên), mỗi lần loại gần một nửa, không dùng “mã hồ sơ/con dấu” trừ khi hết cách. Giả lập 1.600 vụ (lớp 3–62): không manh mối sai.
 - `journeys_e2e.mjs` nay dò mỗi 150ms xem bóng thoại / chữ to / con dấu có đè lên nhau không (bắt buộc với 3 trò này).
 - Codex soát mã (chỉ đọc) tìm được lỗi rò `setInterval` khi bấm “Hiện kết quả” lúc nhân vật đang đi – đã sửa trong `caller-san-khau.mjs` (sân khấu giữ danh sách diễn viên, `clear()` dừng hết).
+
+## Đợt 27 – Hết lặp câu hỏi ở ba mức Dễ / Vừa / Khó (28/11, phiên Claude -19)
+- Nguyên nhân: `data/sinh-cau.js` nhân mỗi khung câu thành nhiều bản (`SO_BAN_SAO`) chỉ khác tên người, còn `questionFingerprint` so theo cả câu đã điền tên nên coi là câu khác (67% đề có câu lặp, 81% hỏi lại cùng một từ).
+- Sửa: câu sinh mang `khung` (câu gốc còn `{ai} {nguoi} {so}`); `questionFingerprint` nhận diện theo khung (cả khi đã đổi sang đúng–sai, ghép chữ, chọn câu…); `freshQuestionPick` không lấy hai câu cùng “cốt” (bỏ tên, số) trong một lượt; `buildLesson` ưu tiên mỗi từ hỏi một lần và bốc phần ít lựa chọn trước. Câu thầy cô tự thêm (`cuaThayCo`) không bao giờ bị bỏ vì giống câu khác.
+- Thứ tự và số lượng `t.sinh` GIỮ NGUYÊN (khoá sổ ôn “mã:g<số>” không đổi).
+- Kết quả: trong một đề 0% câu lặp; Dễ và Vừa 0% hỏi lại từ; Vừa lặp câu của Dễ ~4% (trước 21%). Mức Khó vẫn gặp lại khoảng một nửa câu của Dễ/Vừa vì Khó hỏi toàn bộ bài – muốn giảm phải soạn thêm câu.
+- Kiểm thử mới: `node tests/lap_cau_e2e.js` (chạy trên bản cũ trượt 4 mục, bản mới đạt 8/8).

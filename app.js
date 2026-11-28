@@ -970,9 +970,40 @@ function genItems(t, filter, variants = 1) {
   for (let v = 0; v < variants; v++) out.push(...(t.sinh || []).map((b, k) => Object.assign({}, b, { _t: t.id, _i: 'g' + k })));
   return out.filter(b => !filter || filter(b));
 }
+/* Câu tự sinh có nhiều bản chỉ khác tên người, số đếm – với học sinh là CÙNG một câu. Nhận diện theo khung gốc,
+   kể cả khi câu đã đổi sang đúng/sai, ghép chữ, nghe chọn, gõ chữ, chọn câu, sửa lỗi hay xếp câu. */
+const MOT_CAU_GOC = new Set(['chon', 'dungSai', 'ghepChu', 'ngheChon', 'goChu', 'chonCau', 'suaLoi', 'timLoi', 'sapXep']);
+function khungCua(it) {
+  if (!it || !MOT_CAU_GOC.has(it.loai)) return '';
+  if (it.khung) return it.khung;
+  if (typeof it._i !== 'string' || !/^g\d+$/.test(it._i)) return '';
+  return getTopic(it._t)?.sinh?.[Number(it._i.slice(1))]?.khung || '';
+}
+/* “Cốt” của câu: bỏ tên người, người thân, số đếm. Hai câu cùng cốt (kể cả câu soạn tay giống câu tự sinh)
+   thì không đưa vào chung một lượt hỏi. */
+let CHU_DOI = null;
+function cotCau(it) {
+  if (!it || !MOT_CAU_GOC.has(it.loai)) return '';
+  // câu thầy cô tự thêm thì không bao giờ bị bỏ vì “trông giống” câu khác (chỉ bỏ khi trùng y nguyên)
+  if (it.cuaThayCo || (typeof it._i === 'number' && getTopic(it._t)?.baiTap?.[it._i]?.cuaThayCo)) return '';
+  const cau = khungCua(it) || it.dapAnCau || (it.loai === 'timLoi' || it.loai === 'suaLoi' ? String(it.cau || '').replace(it.tuSai, it.tuDung)
+    : it.loai === 'chonCau' ? it.good : it.loai === 'sapXep' ? (it.words || []).join(' ') : it.say || (typeof it.de === 'string' ? it.de.replace('___', it.dapAn || '') : ''));
+  if (!CHU_DOI) {
+    const chu = ((window.SINH_CAU && window.SINH_CAU.chuDoi) || []).map(w => w.toLocaleLowerCase('vi')).sort((a, b) => b.length - a.length);
+    CHU_DOI = new RegExp('(?<![\\p{L}{])(\\{ai\\}|\\{nguoi\\}|\\{so\\}' + (chu.length ? '|' + chu.join('|') : '') + ')(?![\\p{L}}])', 'gu');
+  }
+  return String(cau || '').normalize('NFC').toLocaleLowerCase('vi').replace(CHU_DOI, '·').replace(/[.,!?;:“”"]/g, '').replace(/\s+/g, ' ').trim();
+}
+/* từ đang được hỏi (để một đề không hỏi đi hỏi lại cùng một từ) */
+function tuDangHoi(it) {
+  if (it?.loai === 'timLoi') return String(it.tuDung || '').toLocaleLowerCase('vi');
+  if (it?.loai === 'chon' && typeof it.de === 'string') return String(itemWord(it)).toLocaleLowerCase('vi');
+  return '';
+}
 function questionFingerprint(it) {
-  let text = '';
-  if (it?.loai === 'classQuestion') text = it.type === 'fill' ? String(it.prompt || '').replace('___', it.answer || '') : String(it.prompt || '') + ' ' + String(it.answer || '');
+  let text = khungCua(it);
+  if (text) { /* đã có khung gốc */ }
+  else if (it?.loai === 'classQuestion') text = it.type === 'fill' ? String(it.prompt || '').replace('___', it.answer || '') : String(it.prompt || '') + ' ' + String(it.answer || '');
   else if (it?.dapAnCau) text = it.dapAnCau;
   else if (it?.loai === 'timLoi' || it?.loai === 'suaLoi') text = String(it.cau || '').replace(it.tuSai, it.tuDung);
   else if (it?.loai === 'chonCau') text = it.good;
@@ -994,10 +1025,11 @@ function questionFingerprint(it) {
 function freshQuestionPick(items, count, options = {}) {
   const history = Array.isArray(S.seenQuestions) ? S.seenQuestions : [];
   const seenAt = new Map(history.map((key, index) => [key, index]));
-  const excluded = options.excludeKeys || new Set(), unique = new Map();
+  const excluded = options.excludeKeys || new Set(), unique = new Map(), bones = new Set(options.excludeBones || []);
   shuffle(items).forEach(item => {
-    const key = questionFingerprint(item);
-    if (excluded.has(key) || unique.has(key)) return;
+    const key = questionFingerprint(item), bone = cotCau(item);
+    if (excluded.has(key) || unique.has(key) || (bone && bones.has(bone))) return;
+    if (bone) bones.add(bone);
     unique.set(key, { key, item });
   });
   const rows = [...unique.values()], fresh = rows.filter(row => !seenAt.has(row.key));
@@ -1020,9 +1052,18 @@ function buildLesson(t, level, grade = S.grade) {
   const choicePool = shuffle(items.filter(b => b.loai === 'chon').concat(genItems(t, b => b.loai === 'chon', 2)));
   const errorPool = shuffle(items.filter(b => b.loai === 'timLoi').concat(genItems(t, b => b.loai === 'timLoi', 2)));
   const nghePool = shuffle(items.filter(b => b.loai === 'ngheViet'));
-  const used = new Set(), take = (pool, n) => {
-    const selected = freshQuestionPick(pool, n, { excludeKeys: used });
-    selected.forEach(item => used.add(questionFingerprint(item)));
+  const used = new Set(), usedWords = new Set(), usedBones = new Set();
+  const take = (pool, n) => {
+    const selected = [];
+    const add = item => { selected.push(item); used.add(questionFingerprint(item)); const w = tuDangHoi(item); if (w) usedWords.add(w); const bone = cotCau(item); if (bone) usedBones.add(bone); };
+    // trước hết chọn những từ đề này chưa hỏi (câu chưa gặp được xếp trước)
+    for (const item of freshQuestionPick(pool, pool.length, { excludeKeys: used, excludeBones: usedBones })) {
+      if (selected.length >= n) break;
+      const w = tuDangHoi(item);
+      if (!w || !usedWords.has(w)) add(item);
+    }
+    // bài ít từ mà còn thiếu câu thì mới hỏi lại một từ, bằng một câu khác
+    if (selected.length < n) freshQuestionPick(pool, n - selected.length, { excludeKeys: used, excludeBones: usedBones }).forEach(add);
     return selected;
   };
   const takeChoice = (n, predicate = () => true) => take(choicePool.filter(item => predicate(item) && !used.has(questionFingerprint(item))), n);
@@ -1031,13 +1072,16 @@ function buildLesson(t, level, grade = S.grade) {
   const gh = n => takeChoice(n, canGhep).map(makeGhep);
   const loi = n => take(errorPool, n);
   const listen = n => g >= 2 ? take(nghePool, n) : takeChoice(n, canNgheChon).map(makeNgheChon);
-  let list;
-  if (level === 'de') list = [].concat(ds(1), takeChoice(3), gh(1), loi(1), g < 2 ? listen(1) : []);
-  else if (level === 'kho') list = [].concat(ds(2), takeChoice(baseChoiceCount), gh(2), loi(baseErrorCount), listen(g >= 2 ? nghePool.length : 2));
-  else list = [].concat(ds(1), takeChoice(4), gh(1), loi(2), listen(1));
-  const extended = typeof extendLesson === 'function' ? extendLesson(list.filter(Boolean), t, level) : list.filter(Boolean);
-  const seen = new Set();
-  return extended.filter(item => { const key = questionFingerprint(item); if (seen.has(key)) return false; seen.add(key); return true; });
+  /* BỐC câu theo thứ tự “ít lựa chọn trước” (tìm lỗi, ghép chữ, nghe) để chúng còn chọn được từ chưa hỏi;
+     thứ tự HIỆN trong đề vẫn là: đúng–sai, chọn chữ, ghép chữ, tìm lỗi, nghe. */
+  const n = level === 'de' ? { ds: 1, chon: 3, gh: 1, loi: 1, nghe: g < 2 ? 1 : 0 }
+    : level === 'kho' ? { ds: 2, chon: baseChoiceCount, gh: 2, loi: baseErrorCount, nghe: g >= 2 ? nghePool.length : 2 }
+      : { ds: 1, chon: 4, gh: 1, loi: 2, nghe: 1 };
+  const cauLoi = loi(n.loi), cauGhep = gh(n.gh), cauNghe = n.nghe ? listen(n.nghe) : [], cauDungSai = ds(n.ds), cauChon = takeChoice(n.chon);
+  const list = [].concat(cauDungSai, cauChon, cauGhep, cauLoi, cauNghe);
+  const extended = typeof extendLesson === 'function' ? extendLesson(list.filter(Boolean), t, level, usedWords) : list.filter(Boolean);
+  const seen = new Set(), bones = new Set();
+  return extended.filter(item => { const key = questionFingerprint(item), bone = cotCau(item); if (seen.has(key) || (bone && bones.has(bone))) return false; seen.add(key); if (bone) bones.add(bone); return true; });
 }
 
 /* ============================== NHIỆM VỤ HÔM NAY ============================== */

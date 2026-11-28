@@ -181,10 +181,11 @@
   }
 
   /* ---------- 5. Xếp chữ thành câu ---------- */
-  function makeSapXep(t) {
+  function makeSapXep(t, daCo) {
     const max = grade() === 1 ? 5 : 7;
     const cands = pool(t).map(b => b.loai === 'ngheViet' ? { s: b.cau, _i: b._i } : b.loai === 'chon' && b.de.includes('___') ? { s: fullSentence(b), _i: b._i } : null)
-      .filter(x => x && x.s.split(' ').length >= 3 && x.s.split(' ').length <= max);
+      .filter(x => x && x.s.split(' ').length >= 3 && x.s.split(' ').length <= max)
+      .filter(x => !daCo || !daCo({ loai: 'sapXep', _t: t.id, _i: x._i, words: x.s.split(' ') }));
     if (!cands.length) return null;
     const c = pick(cands), words = c.s.split(' ');
     let order = shuffle(words.map((w, k) => k)); if (order.every((v, k) => v === k)) order.push(order.shift());
@@ -271,9 +272,11 @@
     ['26f5', 'thuyền buồm', ['thuyền bùm', 'thuyềng buồm'], ['ien-yen-uyen', 'ien-ieng']], ['1f338', 'bông hoa', ['bông huê', 'bong hoa'], ['oa-ue', 'ong-ong']],
     ['1f388', 'bóng bay', ['bống bay'], ['ong-ong', 'ai-ay']], ['1f981', 'sư tử', ['xư tử'], ['s-x', 'hoi-nga']]
   ].filter(r => typeof EMOJI_ART !== 'undefined' ? EMOJI_ART.has(r[0]) : true);
-  function makeNhinTranh(t) {
+  function makeNhinTranh(t, tuDaHoi) {
     const caps = t.cap || [t.id];
-    const pool = TRANH.filter(r => r[3].some(c => caps.includes(c)));
+    let pool = TRANH.filter(r => r[3].some(c => caps.includes(c)));
+    const moi = tuDaHoi ? pool.filter(r => !r[1].split(' ').some(w => tuDaHoi.has(w))) : pool;
+    if (moi.length) pool = moi; // tranh có từ đề chưa hỏi
     if (!pool.length) return null;
     const r = pick(pool);
     return { loai: 'nhinTranh', _t: t.id, _i: null, art: r[0], word: r[1], opts: shuffle([r[1]].concat(r[2])) };
@@ -288,14 +291,20 @@
   Object.assign(EXTRA_RENDER, { phanLoai: renderPhanLoai, noiTu: renderNoiTu, goChu: renderGoChu, chonCau: renderChonCau, sapXep: renderSapXep, chonNhieu: renderChonNhieu, suaLoi: renderSuaLoi, nhinTranh: renderNhinTranh });
 
   // Chèn dạng mới vào bài học: rải đều, số lượng theo mức Dễ / Vừa / Khó
-  window.extendLesson = function (list, t, level) {
+  window.extendLesson = function (list, t, level, tuTrongDe) {
     const g = grade(), add = [];
     const tryAdd = f => { try { const x = f(); if (x) add.push(x); } catch (e) { console.warn(e); } };
-    const tranh = makeNhinTranh(t);
+    const cots = new Set(list.map(cotCau).filter(Boolean)), keys = new Set(list.map(questionFingerprint)), tuDaHoi = new Set([...(tuTrongDe || []), ...list.map(tuDangHoi).filter(Boolean)]);
+    const daCo = x => keys.has(questionFingerprint(x)) || cots.has(cotCau(x)); // câu này đề đã có chưa
+    const tranh = makeNhinTranh(t, tuDaHoi);
     tryAdd(() => makePhanLoai(t));
     tryAdd(() => makeNoiTu(t));
-    if (level !== 'de') { tryAdd(() => makeChonNhieu(t)); tryAdd(() => makeSapXep(t)); }
-    if (level === 'kho') { const c = chons(t); if (c.length) tryAdd(() => makeChonCau(pick(c))); }
+    if (level !== 'de') { tryAdd(() => makeChonNhieu(t)); tryAdd(() => makeSapXep(t, daCo)); }
+    if (level === 'kho') {
+      const moi = chons(t).filter(b => !daCo(b)), tuMoi = moi.filter(b => !tuDaHoi.has(tuDangHoi(b)));
+      const c = tuMoi.length ? tuMoi : moi;
+      if (c.length) tryAdd(() => makeChonCau(pick(c)));
+    }
     let out = list.slice();
     if (g >= 2) { // đổi bớt câu chọn → gõ chữ, câu tìm lỗi → sửa lỗi
       let n = level === 'de' ? 1 : 2;
