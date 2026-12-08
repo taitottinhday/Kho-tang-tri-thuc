@@ -770,11 +770,14 @@ function bindTeacher() {
     $('#yesDo').onclick = fn; $('#noDo').onclick = () => { $('#confirmArea').innerHTML = ''; };
   };
   $('#resetCurrent').onclick = () => confirmBox('Xoá toàn bộ XP, sao, huy hiệu của <b>' + esc(S.name) + '</b>? Không thể hoàn tác.', () => {
-    const fresh = newProfile(S.name, S.grade, S.avatar); fresh.id = S.id; db.profiles[S.id] = fresh; S = fresh; save(); render(); toast('Đã xoá tiến độ.');
+    const fresh = newProfile(S.name, S.grade, S.avatar); fresh.id = S.id;
+    for (const keep of ['pin', 'classCode', 'teacherNotes']) if (S[keep] !== undefined) fresh[keep] = S[keep]; // xoá tiến độ, không xoá mã PIN / lớp
+    db.profiles[S.id] = fresh; S = fresh; save(); render(); toast('Đã xoá tiến độ.');
   });
   const del = $('#deleteCurrent');
   if (del) del.onclick = () => confirmBox('Xoá hẳn hồ sơ <b>' + esc(S.name) + '</b> khỏi máy này?', () => {
     delete db.profiles[S.id]; db.current = Object.keys(db.profiles)[0]; S = db.profiles[db.current]; save(); render(); toast('Đã xoá học sinh.');
+    if (S.pin && typeof showWelcome === 'function') showWelcome(); // hồ sơ kế tiếp có mã PIN: phải chọn và nhập mã, không tự mở
   });
   $$('[data-switch]').forEach(b => b.onclick = () => switchProfile(b.dataset.switch));
   $$('[data-unpin]').forEach(b => b.onclick = () => { const p = db.profiles[b.dataset.unpin]; if (!p) return; p.pin = undefined; save(); render(); toast('🔓 Đã xoá mã PIN của ' + p.name); });

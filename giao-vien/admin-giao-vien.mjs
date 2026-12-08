@@ -195,7 +195,7 @@ async function page(view) {
           const id = 'mock-hue-' + def.section + '-' + String(seat + 1).padStart(3, '0');
           if (have.has(id)) continue;
           demoStatus.textContent = 'Đang tạo ' + def.name + ': ' + (seat + 1) + '/35…';
-          await send('/api/sync', 'POST', { classCode: room.code, profile: { id, name: demoName(ci, seat), grade: def.grade, avatar: DEMO_AVATARS[(seat + ci) % DEMO_AVATARS.length], xp: 0, streak: 0, attempts: 0, correct: 0, topics: {}, history: [], wrongLog: {} } });
+          await send('/api/sync', 'POST', { classCode: room.code, join: true, profile: { id, name: demoName(ci, seat), grade: def.grade, avatar: DEMO_AVATARS[(seat + ci) % DEMO_AVATARS.length], xp: 0, streak: 0, attempts: 0, correct: 0, topics: {}, history: [], wrongLog: {} } });
           made++;
         }
       }

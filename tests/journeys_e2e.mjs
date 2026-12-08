@@ -117,7 +117,7 @@ try {
     /* dò liên tục mỗi 150ms: bóng thoại, chữ to, con dấu có đè lên nhau không */
     await run(`window.__clash=new Map(); clearInterval(window.__clashTimer); window.__clashTimer=setInterval(()=>{ const stamp=document.querySelector('#callerCinema .tt-stamp'); if(stamp){const a=stamp.getBoundingClientRect(); for(const n of document.querySelectorAll('#callerCinema .tt-student.is-found .tt-kid, #callerCinema .tt-student.is-found .tt-name')){const b=n.getBoundingClientRect();const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>0&&h>0&&w*h/(b.width*b.height)>.12){const key='con dấu ✕ bạn được tìm ('+n.className+')';const old=window.__clash.get(key)||{n:0,share:0};window.__clash.set(key,{n:old.n+1,share:Math.max(old.share,w*h/(b.width*b.height))});}}} const items=[...document.querySelectorAll('#callerCinema .gs-bubble, #callerCinema .gs-word, #callerCinema .gs-banner, #callerCinema .tt-stamp, #callerCinema .gs-tools > *')].filter(n=>Number(getComputedStyle(n).opacity)>.6).map(n=>({t:n.textContent.trim(),r:n.getBoundingClientRect()})); for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const a=items[i].r,b=items[j].r;const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>0&&h>0){const share=w*h/Math.min(a.width*a.height,b.width*b.height);const key=items[i].t+' ✕ '+items[j].t;if(share>.12&&(window.__clash.get(key)||{n:0}).share!==-1){const old=window.__clash.get(key)||{n:0,share:0};window.__clash.set(key,{n:old.n+1,share:Math.max(old.share,share)});}}}},150)`);
     await run(`document.querySelector('#startStory').click()`);
-    const chosen = await browser.eval(`return JSON.parse(localStorage.getItem('vuonchu.callerGames.v1')).daily.pending.students.map(s=>s.name)`);
+    const chosen = await browser.eval(`return JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('vuonchu.callerGames.v1')))).daily.pending.students.map(s=>s.name)`);
     const started = Date.now();
     let frame = 0, early = false;
     while (Date.now() - started < 90000) {
@@ -144,7 +144,7 @@ try {
       if (at < 0) missing.push(String(step)); else cursor = at;
     }
     check(missing.length === 0, 'Đủ ' + STORY[game].length + ' hành động đúng thứ tự', { missing, said });
-    const result = await browser.eval(`return { names:[...document.querySelectorAll('#resultNames .caller-result-person b')].map(n=>n.textContent), text: document.querySelector('.caller-result-card').innerText, history: JSON.parse(localStorage.getItem('vuonchu.callerGames.v1')).daily }`);
+    const result = await browser.eval(`return { names:[...document.querySelectorAll('#resultNames .caller-result-person b')].map(n=>n.textContent), text: document.querySelector('.caller-result-card').innerText, history: JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('vuonchu.callerGames.v1')))).daily }`);
     check(JSON.stringify(result.names) === JSON.stringify(chosen) && result.history.pending === null, 'Công bố đúng bạn đã chọn lúc bắt đầu', { chosen, result: result.names });
     check(cfg.result.test(result.text) && cfg.caption.test(result.text), 'Màn kết quả đúng chủ đề', result.text);
     const words = await browser.eval(`return { buttons: [document.querySelector('#playAgain').textContent, document.querySelector('#resultHome').textContent], lead: getComputedStyle(document.querySelector('#resultHeading'), '::after').content, seal: getComputedStyle(document.querySelector('.caller-result-card'), '::after').content }`);
@@ -156,7 +156,7 @@ try {
     /* gọi tiếp 3 bạn, bạn đã gọi không bị gọi lại */
     await setSelect('liveCount', 3);
     await run(`document.querySelector('#playAgain').click()`);
-    const trio = await browser.eval(`return JSON.parse(localStorage.getItem('vuonchu.callerGames.v1')).daily.pending.students.map(s=>s.name)`);
+    const trio = await browser.eval(`return JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('vuonchu.callerGames.v1')))).daily.pending.students.map(s=>s.name)`);
     check(trio.length === 3 && !trio.some(name => chosen.includes(name)), 'Gọi 3 bạn, không trùng bạn đã gọi', { trio, chosen });
     if (game === 'ferry') {
       check(await until(`document.querySelectorAll('.do-kid.is-spot').length===3`, 60000), 'Ba bạn ngủ quên cùng được chiếu sáng');
@@ -172,7 +172,7 @@ try {
     /* “Hiện kết quả” giữa chừng: cắt ngay, sân khấu trở về yên, không còn gì chạy tiếp */
     await setSelect('liveCount', 1);
     await run(`document.querySelector('#playAgain').click()`);
-    const skipped = await browser.eval(`return JSON.parse(localStorage.getItem('vuonchu.callerGames.v1')).daily.pending.students[0].name`);
+    const skipped = await browser.eval(`return JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('vuonchu.callerGames.v1')))).daily.pending.students[0].name`);
     await browser.sleep(cfg.skipAt);
     await run(`document.querySelector('#skipStory').click()`);
     check(await until(shown, 3000), 'Bấm “Hiện kết quả” giữa chừng là ra ngay');

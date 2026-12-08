@@ -3,11 +3,11 @@
    • Bài thầy cô giao cho lớp hiện ở đầu Trang học, có hạn nộp; làm xong tự đánh dấu. */
 'use strict';
 (function () {
-  const EDIT_KEY = 'vuonchu.lessonEdits', TASK_KEY = 'vuonchu.assignments', CLASS_KEY = 'vuonchu.classCode';
+  const EDIT_KEY = 'vuonchu.lessonEdits', TASK_KEY = 'vuonchu.assignments';
   const REFRESH_MS = 5000;
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const classCode = () => { try { return localStorage.getItem(CLASS_KEY) || ''; } catch (e) { return ''; } };
+  const classCode = () => { try { return window.MayChu?.classCode?.() || ''; } catch (e) { return ''; } }; // lớp của người chơi đang mở
   const online = () => location.protocol === 'http:' || location.protocol === 'https:';
 
   /* ---------- áp phần chỉnh sửa vào ngân hàng bài ---------- */

@@ -12,6 +12,28 @@ const MayChu = (() => {
   let selectedClass = '';
   let statusData = { storage: 'file' };
   const lastSyncedHistory = new Map();
+  /* Mã lớp gắn với TỪNG người chơi (hồ sơ), không gắn với cả máy:
+     bạn mới đăng kí trên cùng máy chưa thuộc lớp nào cho tới khi tự nhập mã lớp của mình. */
+  const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
+  const guest = () => typeof GUEST_MODE !== 'undefined' && GUEST_MODE;
+  const currentProfile = () => typeof db !== 'undefined' ? db.profiles?.[db.current] || null : null;
+  const classOf = p => p && CODE_RE.test(String(p.classCode || '')) ? p.classCode : '';
+  const classCode = () => guest() ? '' : classOf(currentProfile());
+  function storeDb() { if (guest() || typeof db === 'undefined') return; try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch { /* hết bộ nhớ */ } }
+  function setProfileClass(p, code) { if (code) p.classCode = code; else delete p.classCode; storeDb(); }
+  /* Bản cũ lưu một mã lớp chung cho cả máy: chuyển sang các hồ sơ đang có (không ai bị mất lớp),
+     rồi bỏ mã chung để hồ sơ tạo sau không tự vào lớp đó nữa. */
+  function migrateDeviceClass() {
+    let legacy = '';
+    try { legacy = String(localStorage.getItem(CLASS_KEY) || '').toUpperCase(); } catch { return; }
+    if (!legacy) return;
+    if (CODE_RE.test(legacy) && typeof db !== 'undefined' && !guest()) {
+      for (const p of Object.values(db.profiles || {})) if (!classOf(p)) p.classCode = legacy;
+      storeDb();
+    }
+    try { localStorage.removeItem(CLASS_KEY); } catch { /* bỏ qua */ }
+  }
+  migrateDeviceClass();
 
   const escText = value => typeof esc === 'function' ? esc(value) : String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
   const headers = () => token ? { Authorization: 'Bearer ' + token } : {};
@@ -32,9 +54,9 @@ const MayChu = (() => {
     return '<section class="project-panel cloud-panel" id="cloudPanel"><div class="cloud-head"><div><h2>☁️ Máy chủ lớp học</h2><p id="cloudStatus">Đang kiểm tra máy chủ…</p></div>' +
       (signedIn ? '<button class="soft-btn" id="cloudLogout">Đăng xuất</button>' : '') + '</div>' +
       (!signedIn ? '<form class="cloud-login" id="cloudLogin"><label>Tên đăng nhập<input id="cloudUser" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Quản trị: để trống"></label><label>Mật khẩu<input id="cloudPassword" type="password" autocomplete="current-password" required></label><button class="primary-btn">Đăng nhập máy chủ</button><p id="cloudLoginMessage" role="status"></p></form>' : '') +
-      '<div class="cloud-class"><div><b>Mã lớp đang kết nối</b><span id="cloudCodeValue">' + escText(localStorage.getItem(CLASS_KEY) || 'Chưa kết nối') + '</span></div>' +
+      '<div class="cloud-class"><div><b>Mã lớp của ' + escText(currentProfile()?.name || 'người chơi đang mở') + '</b><span id="cloudCodeValue">' + escText(classCode() || 'Chưa kết nối') + '</span></div>' +
       (signedIn ? '<button class="primary-btn" id="cloudCreateClass">Tạo mã lớp</button>' : '') +
-      '<form id="cloudJoin" class="cloud-join"><label>Kết nối máy này với lớp<input id="cloudClassCode" inputmode="latin" maxlength="6" autocomplete="off" placeholder="Ví dụ: AB23CD" value="' + escText(localStorage.getItem(CLASS_KEY) || '') + '"></label><button class="soft-btn">Kết nối / đồng bộ</button></form></div>' +
+      '<form id="cloudJoin" class="cloud-join"><label>Kết nối người chơi đang mở với lớp<input id="cloudClassCode" inputmode="latin" maxlength="6" autocomplete="off" placeholder="Ví dụ: AB23CD" value="' + escText(classCode()) + '"></label><button class="soft-btn">Kết nối / đồng bộ</button></form></div>' +
       (signedIn ? '<div class="cloud-tabs" role="tablist"><button type="button" data-cloud-tab="students" aria-selected="true">Học sinh</button><button type="button" data-cloud-tab="questions" aria-selected="false">Câu hỏi</button><button type="button" data-cloud-tab="docs" aria-selected="false">Tài liệu</button></div>' +
         '<div id="cloudTabBody" class="cloud-tab-body"><p>Chọn một mục để xem dữ liệu trên máy chủ.</p></div>' : '') + '</section>';
   }
@@ -82,7 +104,7 @@ const MayChu = (() => {
     download('hoc-sinh-vuon-chu.csv','\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
   }
   async function drawStudents(container) {
-    const code = localStorage.getItem(CLASS_KEY) || '';
+    const code = classCode();
     const data = await request('/api/students' + (code ? '?classCode=' + encodeURIComponent(code) : ''));
     const students = data.students || [];
     container.innerHTML = '<div class="cloud-actions"><p>' + (code ? 'Mã lớp ' + escText(code) + ' · ' : '') + students.length + ' học sinh trên máy chủ.</p><button class="soft-btn" id="cloudStudentsCsv">Xuất CSV</button></div>' +
@@ -172,7 +194,7 @@ const MayChu = (() => {
       return;
     }
     const shown = docs.filter(d => d.published !== false);
-    const joined = Boolean(localStorage.getItem(CLASS_KEY));
+    const joined = Boolean(classCode());
     container.innerHTML = (joined ? '' : '<p class="kdoc-join">🏫 Em chưa kết nối lớp. Vào <b>Cài đặt → Lớp học của em</b> nhập mã lớp để thấy tài liệu của lớp mình nhé!</p>') + (shown.length ? kidDocs(shown) : '<div class="kdoc-empty"><div aria-hidden="true">🐣</div><b>Thầy cô chưa chia sẻ tài liệu nào</b><p>Em quay lại sau nhé, sẽ có phiếu học tập mới!</p></div>');
     container.querySelectorAll('[data-doc-download]').forEach(button => button.onclick = () => downloadDoc(button.dataset.docDownload,button.dataset.docName));
     container.querySelectorAll('[data-doc-view]').forEach(button => button.onclick = () => previewDoc(shown.find(d => d.id === button.dataset.docView)));
@@ -188,7 +210,7 @@ const MayChu = (() => {
     mp3: { label: 'Bài nghe', icon: '🎵', tone: 'mint', mime: 'audio/mpeg', view: 'audio' },
     docx: { label: 'Word', icon: '📘', tone: 'blue', view: '' }, pptx: { label: 'Trình chiếu', icon: '📙', tone: 'peach', view: '' }
   };
-  const docQuery = () => { const code = localStorage.getItem(CLASS_KEY) || ''; return code ? '?classCode=' + encodeURIComponent(code) : ''; };
+  const docQuery = () => { const code = classCode(); return code ? '?classCode=' + encodeURIComponent(code) : ''; };
   const docKind = d => DOC_KIND[String(d.name || '').split('.').pop().toLowerCase()] || { label: 'Tệp', icon: '📄', tone: 'sun', view: '' };
   function kidDocs(docs) {
     return '<div class="kdoc-grid">' + docs.map(d => {
@@ -239,26 +261,33 @@ const MayChu = (() => {
       else await drawDocs(body,true);
     } catch (error) { body.innerHTML = '<p role="alert">' + escText(error.message) + '</p>'; }
   }
-  async function connectClass(code, profiles) {
-    if (typeof GUEST_MODE !== 'undefined' && GUEST_MODE) throw Error('Em hãy mở hồ sơ của mình để kết nối lớp nhé.');
+  /* Chỉ người chơi đang mở vào lớp; các bạn khác dùng chung máy tự nhập mã của mình.
+     join: true = em tự nhập mã, nên vào lại được cả khi thầy cô từng xoá em khỏi lớp. */
+  async function connectClass(code) {
+    if (guest()) throw Error('Em hãy mở hồ sơ của mình để kết nối lớp nhé.');
     const cleanCode = String(code || '').toUpperCase().replace(/\s/g,'');
-    if (!/^[A-HJ-NP-Z2-9]{6}$/.test(cleanCode)) throw Error('Mã lớp gồm 6 kí tự, không dùng 0, O, 1 hoặc I.');
-    const list = profiles || (typeof db !== 'undefined' ? Object.values(db.profiles || {}) : []);
-    if (!list.length) throw Error('Chưa tìm thấy hồ sơ học sinh trên máy này.');
-    const joined = [];
-    try {
-      for (const profile of list) {
-        const payload = { classCode: cleanCode, profile: profileSummary(profile) };
-        joined.push([payload, await post('/api/sync', payload, AbortSignal.timeout?.(5000))]);
-      }
-    } catch (error) {
+    if (!CODE_RE.test(cleanCode)) throw Error('Mã lớp gồm 6 kí tự, không dùng 0, O, 1 hoặc I.');
+    const profile = currentProfile();
+    if (!profile) throw Error('Chưa tìm thấy hồ sơ học sinh trên máy này.');
+    const payload = { classCode: cleanCode, profile: profileSummary(profile) };
+    let result;
+    try { result = await post('/api/sync', { ...payload, join: true }, AbortSignal.timeout?.(5000)); }
+    catch (error) {
       if (!error.status) throw Error('Chưa kết nối được. Em kiểm tra mạng rồi nhập lại mã lớp nhé.');
       throw error;
     }
-    localStorage.setItem(CLASS_KEY,cleanCode);
-    joined.forEach(([payload, result]) => acceptProfile(payload, result));
+    setProfileClass(profile, cleanCode);
+    dropQueued(q => q.profile?.id === profile.id && q.classCode !== cleanCode);
+    acceptProfile(payload, result);
     window.NoiDung?.refresh();
     return cleanCode;
+  }
+  /* “Bỏ kết nối” chỉ áp dụng cho người chơi đang mở */
+  function leaveClass() {
+    const profile = currentProfile(); if (!profile || guest()) return;
+    dropQueued(q => q.profile?.id === profile.id);
+    setProfileClass(profile, '');
+    window.NoiDung?.refresh();
   }
   function profileSummary(p) {
     const topics = {};
@@ -279,6 +308,23 @@ const MayChu = (() => {
   }
   const activeSyncs = new Map();
   const syncKey = (code, id) => code + ':' + id;
+  function dropQueued(match) {
+    const queue = readQueue(), keep = queue.filter(q => !match(q));
+    if (keep.length !== queue.length) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(keep)); } catch { /* bỏ qua */ } }
+  }
+  /* Thầy cô đã xoá em khỏi lớp: máy thôi gửi hồ sơ của em vào lớp đó (trước đây máy gửi lại và em hiện lại trong danh sách). */
+  function handleRemoved(payload, message) {
+    const id = payload.profile?.id, code = payload.classCode;
+    dropQueued(q => q.classCode === code && q.profile?.id === id);
+    lastSyncedHistory.delete(syncKey(code, id));
+    const local = typeof db !== 'undefined' && !guest() ? db.profiles?.[id] : null;
+    if (!local || classOf(local) !== code) return;
+    setProfileClass(local, '');
+    if (db.current !== local.id) return;
+    if (typeof toast === 'function') toast(message || 'Thầy cô đã xoá em khỏi lớp ' + code + '.');
+    window.NoiDung?.refresh();
+    if (typeof currentView === 'string' && ['settings','docs','teacher'].includes(currentView)) window.render?.();
+  }
   function forgetPayload(payload) {
     const snapshot = JSON.stringify(payload);
     localStorage.setItem(QUEUE_KEY, JSON.stringify(readQueue().filter(q => JSON.stringify(q) !== snapshot)));
@@ -288,7 +334,7 @@ const MayChu = (() => {
     lastSyncedHistory.set(key, historyStamp(payload.profile));
     const local = typeof db !== 'undefined' ? db.profiles?.[payload.profile.id] : null;
     const notes = result.teacherNotes || [];
-    if (local && localStorage.getItem(CLASS_KEY) === payload.classCode && JSON.stringify(local.teacherNotes || []) !== JSON.stringify(notes)) {
+    if (local && classOf(local) === payload.classCode && JSON.stringify(local.teacherNotes || []) !== JSON.stringify(notes)) {
       local.teacherNotes = notes;
       try { localStorage.setItem(STORE_KEY,JSON.stringify(db)); } catch {}
       if (typeof currentView === 'string' && currentView === 'profile' && db.current === local.id) window.render?.();
@@ -318,11 +364,14 @@ const MayChu = (() => {
     } catch (error) {
       if (!error.status || error.status >= 500 || error.status === 429) return { queued:true };
       forgetPayload(payload);
+      if (error.status === 410) handleRemoved(payload, error.message);
       throw error;
     } finally { activeSyncs.delete(key); }
   }
   async function flushQueue() {
     if (!navigator.onLine) return;
+    /* bỏ hồ sơ đã xoá khỏi máy, hoặc đã đổi / bỏ lớp, để không gửi nhầm vào lớp cũ */
+    if (!guest() && typeof db !== 'undefined') dropQueued(q => { const p = db.profiles?.[q.profile?.id]; return !p || classOf(p) !== q.classCode; });
     const queue = readQueue(); if (!queue.length) return;
     for (const payload of queue) {
       try {
@@ -333,9 +382,9 @@ const MayChu = (() => {
   function historyStamp(p) { return JSON.stringify([p.history?.length || 0,p.history?.[0] || null]); }
   function scheduleSync() {
     clearTimeout(syncTimer);
-    if (typeof GUEST_MODE !== 'undefined' && GUEST_MODE) return;
-    const code = localStorage.getItem(CLASS_KEY);
-    if (!code || typeof db === 'undefined' || !db.profiles?.[db.current]) return;
+    if (guest()) return;
+    const code = classCode();
+    if (!code) return;
     const profile = db.profiles[db.current];
     if (lastSyncedHistory.get(syncKey(code, profile.id)) === historyStamp(profile)) return;
     queuePayload({ classCode: code, profile: profileSummary(profile) });
@@ -393,13 +442,13 @@ const MayChu = (() => {
     const create = document.querySelector('#cloudCreateClass');
     if (create) create.onclick = async () => {
       create.disabled = true;
-      try { const result = await post('/api/classes',{}); localStorage.setItem(CLASS_KEY,result.code); document.querySelector('#cloudCodeValue').textContent = result.code; document.querySelector('#cloudClassCode').value = result.code; toast('Đã tạo mã lớp ' + result.code + '.'); }
+      try { const result = await post('/api/classes',{}); document.querySelector('#cloudClassCode').value = result.code; toast('Đã tạo mã lớp ' + result.code + '. Bấm “Kết nối / đồng bộ” nếu muốn đưa người chơi đang mở vào lớp này.'); }
       catch (error) { toast(error.message); } finally { create.disabled = false; }
     };
     const join = document.querySelector('#cloudJoin');
     if (join) join.onsubmit = async e => {
       e.preventDefault(); const button = join.querySelector('button'); button.disabled = true;
-      try { const code = await connectClass(document.querySelector('#cloudClassCode').value); document.querySelector('#cloudCodeValue').textContent = code; toast('Đã kết nối máy này với lớp ' + code + '.'); }
+      try { const code = await connectClass(document.querySelector('#cloudClassCode').value); document.querySelector('#cloudCodeValue').textContent = code; toast('Đã kết nối ' + (currentProfile()?.name || 'người chơi đang mở') + ' với lớp ' + code + '.'); }
       catch (error) { toast(error.message); } finally { button.disabled = false; }
     };
     if (token) drawTab();
@@ -408,24 +457,27 @@ const MayChu = (() => {
   function docsPage() { return '<div class="docs-view"><div class="page-heading"><p class="eyebrow">THƯ VIỆN LỚP HỌC</p><h1>📚 Tài liệu của thầy cô</h1><p>Bấm <b>👀 Xem ngay</b> để mở tài liệu ngay trên máy, hoặc <b>⬇️ Tải về</b> để giữ lại nhé!</p></div><section class="project-panel" id="publicDocs"><p>Đang tìm tài liệu…</p></section></div>'; }
   function bindDocs() { const body = document.querySelector('#publicDocs'); if (body) drawDocs(body,false).catch(() => { body.innerHTML = '<p>Mất kết nối. Em có thể thử lại sau nhé.</p>'; }); }
   function refreshCurrentProfile() {
-    const code = localStorage.getItem(CLASS_KEY);
-    if (code && typeof db !== 'undefined' && db.profiles?.[db.current]) sendProfile(code,db.profiles[db.current]).catch(() => {});
+    const code = classCode();
+    if (code) sendProfile(code,currentProfile()).catch(() => {});
   }
   function init() {
     installSaveHook();
     window.addEventListener('online',flushQueue);
     setInterval(() => { flushQueue(); refreshCurrentProfile(); },60000);
-    let viewingProfile = false;
+    let viewingProfile = false, player = typeof db !== 'undefined' ? db.current : '';
     AFTER_RENDER.push(view => {
       if (view === 'profile' && !viewingProfile) refreshCurrentProfile();
       viewingProfile = view === 'profile';
+      /* đổi người chơi: tải lại bài thầy cô giao cho lớp của bạn vừa vào */
+      const now = guest() || typeof db === 'undefined' ? '' : db.current;
+      if (now !== player) { player = now; window.NoiDung?.refresh(); }
     });
     setInterval(() => { if (viewingProfile && !document.hidden && navigator.onLine) refreshCurrentProfile(); },5000);
     if (typeof registerView === 'function') registerView('docs','Tài liệu của thầy cô',docsPage,bindDocs);
-    if (localStorage.getItem(CLASS_KEY)) setTimeout(() => flushQueue(),1000);
+    if (readQueue().length) setTimeout(() => flushQueue(),1000);
   }
   init();
   function setToken(value) { token = value || ''; }
-  return { setToken,teacherPanel,bindTeacher,connectClass,sendProfile,loadQuestions,remoteQuestions,saveQuestions,csvTemplate,publicDocs:docsPage,bindDocs };
+  return { setToken,teacherPanel,bindTeacher,connectClass,leaveClass,classCode,sendProfile,loadQuestions,remoteQuestions,saveQuestions,csvTemplate,publicDocs:docsPage,bindDocs };
 })();
 window.MayChu = MayChu;

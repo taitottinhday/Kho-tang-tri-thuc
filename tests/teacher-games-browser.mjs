@@ -141,7 +141,7 @@ try {
     document.querySelector('#backHome').click();
     document.querySelector('[data-open-game=penalty]').click();
     document.querySelector('#startStory').click();
-    const state = JSON.parse(localStorage.getItem('vuonchu.callerGames.v1')).daily;
+    const state = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('vuonchu.callerGames.v1')))).daily;
     return { names:state.pending.students.map(student => student.name), history:state.history.length,
       countLocked:document.querySelector('#liveCount').disabled, skipVisible:!document.querySelector('#skipStory').hidden };
   `);
@@ -149,7 +149,7 @@ try {
   check(pending.history === 9 && pending.countLocked && pending.skipVisible, 'The controls show the pending state and history is not consumed yet', pending);
   await browser.send('Page.reload');
   check(await until('document.querySelector("#resultOverlay")?.classList.contains("is-shown")', 12000), 'Reloading mid-round shows the saved result');
-  const recovered = await browser.eval(`return { names:[...document.querySelectorAll('#resultNames .caller-result-person b')].map(name=>name.getAttribute('aria-label') || name.textContent), daily:JSON.parse(localStorage.getItem('vuonchu.callerGames.v1')).daily }`);
+  const recovered = await browser.eval(`return { names:[...document.querySelectorAll('#resultNames .caller-result-person b')].map(name=>name.getAttribute('aria-label') || name.textContent), daily:JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('vuonchu.callerGames.v1')))).daily }`);
   check(JSON.stringify(recovered.names) === JSON.stringify(pending.names) && recovered.daily.history.length === 9 + pending.names.length && recovered.daily.pending === null, 'Recovery preserves the exact names and records them once');
   const before = recovered.daily.history.length;
   const skipped = await browser.eval(`
@@ -160,12 +160,12 @@ try {
     document.querySelector('#liveCount').value = '1';
     document.querySelector('#liveCount').dispatchEvent(new Event('change'));
     document.querySelector('#startStory').click();
-    const stored = JSON.parse(localStorage.getItem('vuonchu.callerGames.v1')).daily;
+    const stored = JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('vuonchu.callerGames.v1')))).daily;
     document.querySelector('#skipStory').click();
     return stored.pending.students[0].name;
   `);
   check(await until('document.querySelector("#resultOverlay").classList.contains("is-shown")'), 'Show result ends the current animation');
-  check(await browser.eval(`return (document.querySelector('#resultNames .caller-result-person b').getAttribute('aria-label') || document.querySelector('#resultNames .caller-result-person b').textContent) === ${JSON.stringify(skipped)} && JSON.parse(localStorage.getItem('vuonchu.callerGames.v1')).daily.history.length === ${before + 1}`), 'Skipping shows the locked result without drawing someone else');
+  check(await browser.eval(`return (document.querySelector('#resultNames .caller-result-person b').getAttribute('aria-label') || document.querySelector('#resultNames .caller-result-person b').textContent) === ${JSON.stringify(skipped)} && JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('vuonchu.callerGames.v1')))).daily.history.length === ${before + 1}`), 'Skipping shows the locked result without drawing someone else');
   check(browser.errors.length === 0, 'No uncaught browser errors', browser.errors);
   console.log('Screenshots: ' + out);
 } finally {

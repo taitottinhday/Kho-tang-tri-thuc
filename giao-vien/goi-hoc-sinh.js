@@ -38,9 +38,24 @@ const PALETTES = [
 const SKINS = ['#f7d4b8', '#eab894', '#d99c75', '#f2c6a6', '#bf805e'];
 const HAIR = ['#493436', '#312e42', '#724838', '#a95e36', '#262a38', '#684d72'];
 
-function readSaved() {
+/* Danh sách tên, lượt đã gọi và giới tính lưu theo TỪNG tài khoản giáo viên:
+   hai thầy cô dùng chung một máy ở trường không thấy (và không gọi nhầm) học sinh lớp của nhau.
+   Bản cũ lưu chung cho cả trình duyệt: giao cho tài khoản đầu tiên mở Gọi tên sau khi nâng cấp. */
+function accountKey(base) {
+  const me = window.GV?.me?.();
+  const who = String(me?.username || me?.role || '').trim().toLowerCase();
+  if (!who) return base;
+  const key = base + '@' + who;
   try {
-    const value = JSON.parse(localStorage.getItem(KEY) || '{}');
+    const legacy = localStorage.getItem(base);
+    if (legacy !== null) { if (localStorage.getItem(key) === null) localStorage.setItem(key, legacy); localStorage.removeItem(base); }
+  } catch { /* chế độ riêng tư */ }
+  return key;
+}
+
+function readSaved(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || '{}');
     return {
       lists: { girls: String(value.lists?.girls || ''), boys: String(value.lists?.boys || '') },
       count: [1, 2, 3].includes(Number(value.count)) ? Number(value.count) : 1,
@@ -52,7 +67,8 @@ function readSaved() {
 }
 
 async function page(view) {
-  const saved = readSaved();
+  const storeKey = accountKey(KEY);
+  const saved = readSaved(storeKey);
   let settings = saved;
   let rosters = makeRoster(parseNames(settings.lists.girls), parseNames(settings.lists.boys));
   let activeGame = '';
@@ -149,7 +165,7 @@ async function page(view) {
   $('#liveCount', root).value = String(settings.count);
   $('#liveSpeed', root).value = String(settings.seconds);
 
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private mode or storage limit */ } }
+  function persist() { try { localStorage.setItem(storeKey, JSON.stringify(settings)); } catch { /* private mode or storage limit */ } }
   function setRoster() {
     rosters = makeRoster(parseNames($('#girlsNames', root).value), parseNames($('#boysNames', root).value));
     settings.lists = { girls: $('#girlsNames', root).value, boys: $('#boysNames', root).value };
@@ -685,7 +701,8 @@ async function page(view) {
       $('#ciType', d0).onclick = () => { d0.close(); typeNames(); };
       return;
     }
-    const saved = (() => { try { return JSON.parse(localStorage.getItem(GENDER_KEY) || '{}') || {}; } catch { return {}; } })();
+    const genderKey = accountKey(GENDER_KEY);
+    const saved = (() => { try { return JSON.parse(localStorage.getItem(genderKey) || '{}') || {}; } catch { return {}; } })();
     const options = classes.map(c => { const n = students.filter(s => s.classCode === c.code).length; return '<option value="' + GV.esc(c.code) + '">' + GV.esc((c.name || 'Lớp ' + c.code) + ' · ' + n + ' học sinh') + '</option>'; }).join('');
     const d = GV.dialog('<h2>📋 Lấy tên từ lớp</h2><form class="form caller-import-form" id="ciForm"><label class="field"><span>Lớp</span><select id="ciClass">' + options + '</select></label>' +
       '<p class="hint">Trò <b>Hoàng tử</b> gọi các bạn nữ, <b>Sút phạt đền</b> gọi các bạn nam, <b>Thám tử</b> gọi cả lớp. Máy đoán Nữ/Nam theo tên – thầy cô bấm để sửa những bạn đoán sai.</p>' +
@@ -719,7 +736,7 @@ async function page(view) {
     $('#ciForm', d).onsubmit = event => {
       event.preventDefault();
       rows.forEach(r => { saved[r.id] = r.gender; });
-      try { localStorage.setItem(GENDER_KEY, JSON.stringify(saved)); } catch { /* bộ nhớ đầy */ }
+      try { localStorage.setItem(genderKey, JSON.stringify(saved)); } catch { /* bộ nhớ đầy */ }
       $('#girlsNames', root).value = rows.filter(r => r.gender === 'nu').map(r => r.name).join('\n');
       $('#boysNames', root).value = rows.filter(r => r.gender === 'nam').map(r => r.name).join('\n');
       setRoster();

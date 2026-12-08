@@ -54,13 +54,13 @@
       '</div>';
   }
   /* Lớp học của em (đợt 16): nhập mã lớp thầy cô phát → kết quả học tự gửi về trang giáo viên (may-chu.js) */
-  const CLASS_KEY = 'vuonchu.classCode';
   function classCard() {
     if (typeof MayChu === 'undefined') return '';
-    let code = ''; try { code = localStorage.getItem(CLASS_KEY) || ''; } catch (e) {}
+    const code = MayChu.classCode ? MayChu.classCode() : '';
     return '<section class="set-card"><h2>🏫 Lớp học của em</h2>' +
-      (code ? '<div class="set-row"><span><b>Đã kết nối lớp <span class="class-code">' + esc(code) + '</span></b><small>Sau mỗi bài học, kết quả tự gửi cho thầy cô. Nhận xét của thầy cô hiện trong Hồ sơ.</small></span><button class="soft-btn" id="classLeave">Bỏ kết nối</button></div>'
+      (code ? '<div class="set-row"><span><b>' + esc(S.name) + ' đã kết nối lớp <span class="class-code">' + esc(code) + '</span></b><small>Sau mỗi bài học, kết quả tự gửi cho thầy cô. Nhận xét của thầy cô hiện trong Hồ sơ.</small></span><button class="soft-btn" id="classLeave">Bỏ kết nối</button></div>'
         : '<p class="set-hint">Nhập <b>mã lớp 6 chữ</b> thầy cô đưa cho em để thầy cô xem được bài em đã học.</p>') +
+      '<p class="small-print">Mã lớp chỉ gắn với hồ sơ của <b>' + esc(S.name) + '</b>. Bạn khác dùng chung máy này cần mở hồ sơ của mình rồi tự nhập mã lớp.</p>' +
       '<form class="class-join" id="classJoin"><input id="classCodeIn" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="VD: AB2CDE" aria-label="Mã lớp" value="">' +
       '<button class="primary-btn">' + (code ? 'Đổi lớp' : 'Kết nối') + '</button></form><p class="class-err" id="classErr" role="alert"></p></section>';
   }
@@ -75,7 +75,7 @@
       finally { btn.disabled = false; }
     };
     const leave = $('#classLeave');
-    if (leave) leave.onclick = () => { try { localStorage.removeItem(CLASS_KEY); } catch (e) {} toast('Đã bỏ kết nối lớp.'); render(); };
+    if (leave) leave.onclick = () => { MayChu.leaveClass(); toast('Đã bỏ kết nối lớp.'); render(); };
   }
   function bind() {
     bindClass();

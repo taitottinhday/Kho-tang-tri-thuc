@@ -403,6 +403,34 @@ function createApiHandler(store, env = process.env) {
     return { ...data, name: row.name };
   };
   /* lớp mà người dùng được phép làm việc: quản trị thấy mọi lớp, giáo viên chỉ thấy lớp mình phụ trách */
+  /* Học sinh thầy cô đã xoá khỏi lớp: nhớ lại để máy của em (tự đồng bộ mỗi phút) không tạo em trở lại.
+     Em chỉ vào lại lớp khi chính em nhập lại mã lớp (join: true). */
+  const REMOVED_KEY = 'removedStudents', REMOVED_KEEP = 400 * 24 * 3600 * 1000;
+  const removedAt = async (code, id) => Number(((await store.getData(REMOVED_KEY)) || {})[code]?.[id]) || 0;
+  async function markRemoved(code, id, on) {
+    await store.updateData(REMOVED_KEY, {}, all => {
+      const now = Date.now(), next = {};
+      for (const [c, ids] of Object.entries(all || {})) {
+        const keep = Object.entries(ids || {}).filter(([, at]) => now - Number(at) < REMOVED_KEEP);
+        if (keep.length) next[c] = Object.fromEntries(keep);
+      }
+      if (on) next[code] = { ...(next[code] || {}), [id]: now };
+      else if (next[code]) { delete next[code][id]; if (!Object.keys(next[code]).length) delete next[code]; }
+      return next;
+    });
+  }
+  async function forgetRemovedClass(code) {
+    await store.updateData(REMOVED_KEY, {}, all => { const next = { ...(all || {}) }; delete next[code]; return next; });
+  }
+  /* Lớp thầy cô đã xoá: máy học sinh còn giữ mã sẽ được báo để bỏ kết nối (thay vì báo “đã kết nối” mãi). Mã này không cấp lại cho lớp mới. */
+  const DELETED_CLASS_KEY = 'deletedClasses';
+  const classDeleted = async code => Boolean(((await store.getData(DELETED_CLASS_KEY)) || {})[code]);
+  async function rememberDeletedClass(code) {
+    await store.updateData(DELETED_CLASS_KEY, {}, all => {
+      const now = Date.now(), next = Object.fromEntries(Object.entries(all || {}).filter(([, at]) => now - Number(at) < REMOVED_KEEP));
+      next[code] = now; return next;
+    });
+  }
   const myClasses = async user => (await store.listClasses()).filter(c => user.role === 'admin' || c.owner === user.username);
   const canClass = async (user, code) => (await myClasses(user)).some(c => c.code === code);
   const denyClass = res => json(res, 403, { error: 'Lớp này do giáo viên khác phụ trách. Thầy cô liên hệ quản trị nếu cần chuyển lớp.' });
@@ -635,7 +663,7 @@ function createApiHandler(store, env = process.env) {
         const raw = (await readBody(req,2000)).toString('utf8'), body = raw ? JSON.parse(raw) : {}, info = classInfo(body);
         info.owner = user.role === 'teacher' ? user.username : String(body.owner || '').trim().toLowerCase();
         if (info.owner && user.role === 'admin' && !(await accounts()).some(row => row.username === info.owner)) return json(res,400,{ error:'Không tìm thấy giáo viên được chọn.' });
-        do { code = Array.from({length:6}, () => chars[crypto.randomInt(chars.length)]).join(''); } while (await store.hasClass(code));
+        do { code = Array.from({length:6}, () => chars[crypto.randomInt(chars.length)]).join(''); } while (await store.hasClass(code) || await classDeleted(code));
         await store.createClass(code, info); await audit(user, 'class.create', (info.name || code) + (info.owner && user.role === 'admin' ? ' · giao @' + info.owner : '')); return json(res,201,{ code, ...info });
       }
       if (route === '/api/classes' && req.method === 'GET') { const user = await auth(req,res); if (!user) return; return json(res,200,{ classes: await myClasses(user) }); }
@@ -646,6 +674,8 @@ function createApiHandler(store, env = process.env) {
         const label = await classLabel(classMatch[1]);
         if (req.method === 'DELETE') {
           if (!await store.deleteClass(classMatch[1])) return json(res,404,{ error:'Không tìm thấy lớp.' });
+          await forgetRemovedClass(classMatch[1]);
+          await rememberDeletedClass(classMatch[1]);
           await audit(user, 'class.delete', label);
           return json(res,200,{ deleted:true });
         }
@@ -860,6 +890,7 @@ function createApiHandler(store, env = process.env) {
       if (route === '/api/sync' && req.method === 'POST') {
         const body = JSON.parse((await readBody(req,MAX_SYNC)).toString('utf8'));
         const code = String(body.classCode || '').toUpperCase();
+        if (/^[A-HJ-NP-Z2-9]{6}$/.test(code) && body.join !== true && !await store.hasClass(code) && await classDeleted(code)) return json(res,410,{ removed:true, classDeleted:true, error:'Lớp ' + code + ' đã được thầy cô xoá. Em hỏi thầy cô mã lớp mới nhé.' });
         if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code) || !await store.hasClass(code)) return json(res,404,{ error:'Mã lớp chưa đúng. Em kiểm tra lại với thầy cô nhé.' });
         let profile;
         try { profile = validateStudent(body.profile); } catch (error) { error.status = 400; throw error; }
@@ -871,7 +902,14 @@ function createApiHandler(store, env = process.env) {
         const valid = bucket.filter(t => now - t < 60_000); if (valid.length >= 20) return json(res,429,{ error:'Máy đang gửi dữ liệu quá nhanh. Em chờ một chút nhé.' });
         valid.push(now); syncLimit.set(key,valid);
         if (syncLimit.size > 2000) for (const [k,times] of syncLimit) if (!times.some(t => now - t < 60_000)) syncLimit.delete(k);
+        const removedReply = () => json(res,410,{ removed:true, error:'Thầy cô đã xoá em khỏi lớp ' + code + '. Muốn vào lại lớp, em nhập lại mã lớp nhé.' });
+        if (await removedAt(code, profile.id)) {
+          if (body.join !== true) { await store.deleteStudent(code, profile.id); return removedReply(); } // tự dọn nếu lần ghi trước lỡ tạo lại em
+          await markRemoved(code, profile.id, false);
+        }
         const teacherNotes = await store.upsertStudent(code,profile);
+        /* thầy cô bấm Xoá đúng lúc máy của em đang gửi: kiểm tra lại sau khi ghi để em không bị tạo lại */
+        if (body.join !== true && await removedAt(code, profile.id)) { await store.deleteStudent(code, profile.id); return removedReply(); }
         const assignments = ((await store.getData('assignments')) || []).filter(a => a.classCode === code);
         return json(res,200,{ ok:true, teacherNotes, assignments });
       }
@@ -891,7 +929,10 @@ function createApiHandler(store, env = process.env) {
       const studentMatch = route.match(/^\/api\/students\/([A-HJ-NP-Z2-9]{6})\/([\w-]+)$/);
       if (studentMatch && req.method === 'DELETE') {
         const user = await auth(req,res); if (!user) return; if (!await canClass(user, studentMatch[1])) return denyClass(res);
-        if (!await store.deleteStudent(studentMatch[1],studentMatch[2])) return json(res,404,{ error:'Không tìm thấy học sinh.' });
+        if (!(await store.listStudents(studentMatch[1])).some(st => st.id === studentMatch[2])) return json(res,404,{ error:'Không tìm thấy học sinh.' });
+        /* ghi nhớ TRƯỚC khi xoá: lần đồng bộ chen giữa cũng bị chặn (và có thể đã tự xoá em trước, vẫn tính là xoá xong) */
+        await markRemoved(studentMatch[1], studentMatch[2], true);
+        await store.deleteStudent(studentMatch[1],studentMatch[2]);
         await audit(user, 'student.delete', (await classLabel(studentMatch[1])) + ' · ' + studentMatch[2]);
         return json(res,200,{ deleted:true });
       }

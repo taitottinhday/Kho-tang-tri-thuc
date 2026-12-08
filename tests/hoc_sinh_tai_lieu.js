@@ -37,9 +37,9 @@ const fs = require('fs'), os = require('os'), path = require('path');
   const until = (expr, ms) => b.eval(`for (let i=0;i<${Math.ceil((ms || 8000) / 100)};i++){ if (${expr}) return true; await new Promise(r=>setTimeout(r,100)); } return false;`);
   try {
     await b.goto(base, 2500);
-    await b.eval(`document.querySelector('#wlGuest')?.click(); return 1`); await b.sleep(1500);
+    await b.eval(`const p=newProfile('Bé Na','3','🐰'); db.profiles={[p.id]:p}; db.current=p.id; S=p; db.onboarded=true; save(); hideWelcome(); go('home'); return 1`); await b.sleep(1500);
     await b.eval(`const m=document.querySelector('#modalRoot'); if(m && !m.hidden){ const c=m.querySelector('[data-close],.close,button'); c && c.click(); } return 1`); await b.sleep(400);
-    await b.eval(`localStorage.setItem('vuonchu.classCode','${B}'); go('docs'); return 1`);
+    await b.eval(`S.classCode='${B}'; save(); go('docs'); return 1`); // mã lớp gắn với hồ sơ người chơi
     ok(await until(`document.querySelectorAll('.kdoc').length===4`), 'Học sinh lớp 3B thấy 4 thẻ (không thấy phiếu riêng của 2A)', await b.eval(`return document.body.innerText.slice(0,300)`));
     ok(await b.eval(`return document.querySelectorAll('[data-doc-view]').length===3`), 'PDF, hình, nhạc có nút “Xem ngay”; Word thì không');
     ok(await b.eval(`return /tải về rồi mở bằng máy/.test(document.querySelector('.kdoc[data-tone="blue"]').textContent)`), 'Thẻ Word nhắc em tải về để mở');
@@ -67,12 +67,12 @@ const fs = require('fs'), os = require('os'), path = require('path');
     ok(await until(`window.__dl.includes('bai-doc-tuan-12.docx')`), 'Nút Tải về vẫn tải đúng tệp');
     ok(await b.eval(`return !document.body.innerText.includes('Phiếu riêng của 2A')`), 'Tài liệu riêng của lớp 2A không lộ sang lớp 3B');
     // đổi sang lớp 2A: thấy thêm phiếu riêng, có nhãn “Của lớp em”
-    await b.eval(`localStorage.setItem('vuonchu.classCode','${A}'); go('docs'); return 1`);
+    await b.eval(`S.classCode='${A}'; save(); go('docs'); return 1`);
     await b.eval(`go('settings'); return 1`); await b.sleep(300); await b.eval(`go('docs'); return 1`);
     ok(await until(`document.querySelectorAll('.kdoc').length===5 && /Của lớp em/.test(document.body.innerText)`), 'Học sinh lớp 2A thấy 5 thẻ, phiếu riêng có nhãn “Của lớp em”', await b.eval(`return document.querySelectorAll('.kdoc').length`));
     await b.shot(path.join(out, 'lop-2a-' + w + '.png'), true);
     // chưa kết nối lớp: nhắc em kết nối
-    await b.eval(`localStorage.removeItem('vuonchu.classCode'); go('settings'); return 1`); await b.sleep(300); await b.eval(`go('docs'); return 1`);
+    await b.eval(`delete S.classCode; save(); go('settings'); return 1`); await b.sleep(300); await b.eval(`go('docs'); return 1`);
     ok(await until(`/chưa kết nối lớp/.test(document.body.innerText) && document.querySelectorAll('.kdoc').length===4`), 'Chưa kết nối lớp: nhắc em nhập mã lớp, chỉ thấy tài liệu chung');
     ok(b.errors.length === 0, 'Không lỗi JS', b.errors);
   } finally { await b.close(); await app.close(); fs.rmSync(dir, { recursive: true, force: true }); }

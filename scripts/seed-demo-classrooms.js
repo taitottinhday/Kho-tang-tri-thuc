@@ -118,6 +118,7 @@ async function main() {
         method: 'POST',
         body: {
           classCode: classroom.code,
+          join: true,
           profile
         }
       });

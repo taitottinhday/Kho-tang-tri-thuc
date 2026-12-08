@@ -1,7 +1,6 @@
 /* Đấu trường trực tiếp: giáo viên tạo phòng, học sinh vào bằng mã lớp đã kết nối. */
 'use strict';
 const LiveArena = (() => {
-  const CLASS_KEY = 'vuonchu.classCode';
   const TOKEN_KEY = 'vuonchu.teacherToken';
   const PROFILE_KEY = 'vuonchu.v2';
   const codeOk = value => /^[A-HJ-NP-Z2-9]{6}$/.test(String(value || '').toUpperCase());
@@ -17,7 +16,7 @@ const LiveArena = (() => {
   }
   const label = value => esc(value || '');
   const questionLabel = value => label(value).replace(/_{3,}/g,'<span class="live-blank">?</span>');
-  const classCode = () => { try { return String(localStorage.getItem(CLASS_KEY) || '').toUpperCase(); } catch { return ''; } };
+  const classCode = () => { try { return String(window.MayChu?.classCode?.() || '').toUpperCase(); } catch { return ''; } }; // lớp của người chơi đang mở
   const profile = () => {
     try { return db.profiles?.[db.current] || null; } catch { return null; }
   };
@@ -27,7 +26,7 @@ const LiveArena = (() => {
   async function host(items,title,seconds) {
     const code = classCode();
     if (!token()) { toast('Thầy cô hãy đăng nhập ở Góc giáo viên trước khi tạo phòng trực tuyến.'); return; }
-    if (!codeOk(code)) { toast('Thầy cô hãy kết nối hoặc tạo mã lớp ở Góc giáo viên trước nhé.'); return; }
+    if (!codeOk(code)) { toast('Thầy cô hãy kết nối người chơi đang mở với mã lớp ở Góc giáo viên trước nhé.'); return; }
     if (items.length < 3) { toast('Chưa có đủ 3 câu chọn chữ đúng cho chủ đề này.'); return; }
     try {
       const result = await request('/api/live-games',{ method:'POST', teacher:true, body:{ classCode:code, title, seconds, items:toItems(items) } });

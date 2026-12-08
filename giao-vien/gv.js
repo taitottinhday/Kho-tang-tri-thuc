@@ -96,7 +96,7 @@
     } catch (err) { $('#loginErr').textContent = err.message; }
     finally { btn.disabled = false; }
   };
-  function logout(expired) { stopStudentWatch?.(); token = ''; currentUser = null; sessionStorage.removeItem(TOKEN_KEY); cache = { classes: null, students: null, docs: null, questions: null }; showLogin(); if (expired) $('#loginErr').textContent = 'Phiên đăng nhập đã hết hạn hoặc tài khoản vừa được thay đổi. Thầy cô đăng nhập lại nhé.'; }
+  function logout(expired) { stopStudentWatch?.(); token = ''; currentUser = null; sessionStorage.removeItem(TOKEN_KEY); cache = { classes: null, students: null, docs: null, questions: null }; studentFilter = { cls: '', q: '', sort: 'name' }; /* người đăng nhập sau không thấy ô tìm kiếm của người trước */ showLogin(); if (expired) $('#loginErr').textContent = 'Phiên đăng nhập đã hết hạn hoặc tài khoản vừa được thay đổi. Thầy cô đăng nhập lại nhé.'; }
   $('#logout').onclick = () => { history.replaceState(null, '', location.pathname); logout(false); }; // người đăng nhập sau luôn bắt đầu ở Tổng quan
   const isAdmin = () => currentUser?.role === 'admin';
   /* Mỗi vai một sản phẩm riêng (đợt 25). Quản trị: bảng điều khiển kiểu Google Admin – người dùng, tổ chức, báo cáo, học liệu.
@@ -180,13 +180,17 @@
     const title = navLabel(page) || PAGES[page];
     $('#pageTitle').textContent = title;
     document.title = title + (isAdmin() ? ' · Quản trị trường' : ' · Trang giáo viên');
-    const v = $('#view'); v.innerHTML = '<p class="muted">Đang tải…</p>';
+    /* Mỗi lần đổi trang dùng một khung mới: trang trước (mạng chậm) tải xong muộn chỉ vẽ vào khung cũ đã gỡ,
+       không vẽ đè lên trang thầy cô vừa bấm sang. */
+    const old = $('#view'), v = old.cloneNode(false);
+    old.replaceWith(v); v.innerHTML = '<p class="muted">Đang tải…</p>';
     (EXTRA[page] || { 'tong-quan': pgOverview, lop: pgClasses, 'hoc-sinh': pgStudents, 'tai-lieu': pgDocs, 'cau-do': pgQuestions, 'huong-dan': pgGuide }[page])(v, sub)
-      .catch(e => { v.innerHTML = '<div class="warnbox">' + esc(e.message) + '</div>'; });
+      .catch(e => { if (v.isConnected) v.innerHTML = '<div class="warnbox">' + esc(e.message) + '</div>'; });
   }
   addEventListener('hashchange', () => { if (!$('#app').hidden) route(); });
   const storageWarn = () => status.storage === 'postgres' ? '' : '<div class="warnbox">Dữ liệu đang <b>lưu tạm</b> và có thể mất. Thầy cô báo người cài đặt web bật nơi lưu trữ lâu dài.</div>';
   function watchStudents(anchor, initial, redraw) {
+    if (!anchor?.isConnected) return () => {}; // trang đã rời đi (tải xong muộn): không đụng bộ tự làm mới của trang đang mở
     stopStudentWatch?.();
     let busy = false, stopped = false;
     const fingerprint = rows => JSON.stringify(rows.map(({ updatedAt, ...row }) => row));
@@ -553,7 +557,7 @@
       $$('[data-open]', v).forEach(tr => { const open = () => { const [c, id] = tr.dataset.open.split('|'); updateDetail = studentDetail(students.find(s => s.classCode === c && s.id === id)); }; tr.onclick = open; tr.onkeydown = e => { if (e.key === 'Enter') open(); }; });
     };
     $('#sfCls').onchange = $('#sfSort').onchange = draw; $('#sfQ').oninput = draw; draw();
-    $('#sfRefresh').onclick = watchStudents($('#sfList'), initial, rows => { students = rows; draw(); updateDetail?.(rows); });
+    $('#sfRefresh').onclick = watchStudents($('#sfList', v), initial, rows => { students = rows; draw(); updateDetail?.(rows); });
     $('#sfCsv').onclick = () => {
       const q = v => '"' + (/^[=+\-@]/.test(String(v)) ? "'" : '') + String(v == null ? '' : v).replace(/"/g, '""') + '"';
       const rows = [['Lớp', 'Học sinh', 'Khối', 'Bài xong', 'Tổng bài', 'Đúng %', 'Số câu đã làm', 'Chuỗi ngày', 'XP', 'Học gần nhất']];
@@ -600,7 +604,7 @@
     };
     $('#delStudent').onclick = async () => {
       d.close();
-      if (!await confirmBox('Xoá ' + s.name + '?', 'Kết quả học của em trên máy chủ sẽ bị xoá. Nếu máy của em còn kết nối lớp, lần học sau sẽ gửi lại.', 'Xoá')) return;
+      if (!await confirmBox('Xoá ' + s.name + '?', 'Kết quả học của em trên máy chủ sẽ bị xoá và máy của em thôi gửi bài vào lớp này. Em chỉ vào lại lớp khi tự nhập lại mã lớp.', 'Xoá')) return;
       try { await api('/api/students/' + s.classCode + '/' + encodeURIComponent(s.id), { method: 'DELETE' }); cache.students = null; toast('Đã xoá.'); route(); } catch (err) { fail(err); }
     };
     const marker = $('[data-student-detail]', d);
@@ -756,7 +760,8 @@
       qa('Tôi muốn thêm câu của riêng mình', 'Trong từng bài bấm <b>+ Thêm câu</b>. Nếu có nhiều câu, bấm <b>Thêm nhiều câu từ Excel</b>, tải tệp mẫu, điền rồi tải lên.') +
       qa('Tôi muốn gửi phiếu bài tập, bài đọc cho học sinh', 'Vào <a href="#tai-lieu">Tài liệu</a>, kéo tệp vào khung (PDF, Word, PowerPoint, ảnh, âm thanh, tối đa 10 MB). Học sinh xem ở mục <b>Tài liệu của thầy cô</b>.') +
       qa('Học sinh đã học mà tôi chưa thấy', 'Kiểm tra máy của em đã nhập đúng mã lớp chưa. Kết quả gửi sau mỗi bài; nếu máy mất mạng, web tự gửi khi có mạng. Bài làm dở giữa chừng và chế độ “Chơi thử” không được gửi.') +
-      qa('Hai anh em dùng chung một máy', 'Mỗi em tạo hồ sơ riêng. Khi nhập mã lớp, các hồ sơ trên máy đó đều thuộc lớp ấy. Học sinh lớp khác nên dùng trình duyệt hoặc máy khác.') +
+      qa('Hai anh em dùng chung một máy', 'Mỗi em tạo hồ sơ riêng, mở hồ sơ của mình rồi vào <b>Cài đặt → Lớp học của em</b> nhập mã lớp. Mã lớp chỉ gắn với hồ sơ đã nhập, nên hai em học hai lớp khác nhau vẫn dùng chung máy được; bạn mới tạo hồ sơ chưa thuộc lớp nào.') +
+      qa('Xoá một học sinh khỏi lớp', 'Vào <a href="#hoc-sinh">Học sinh</a>, bấm tên em → <b>Xoá học sinh khỏi lớp</b>. Máy của em sẽ thôi gửi bài vào lớp (em không tự hiện lại). Nếu xoá nhầm, nhờ em nhập lại mã lớp ở <b>Cài đặt → Lớp học của em</b>.') +
       qa('Học sinh quên mã PIN', 'Trên chính máy của em: mở trang học sinh → Góc thầy cô → bấm <b>Xoá PIN</b> bên tên em.') +
       qa('Tôi in báo cáo gửi phụ huynh thế nào?', 'Vào <a href="#hoc-sinh">Học sinh</a> → bấm vào tên em → <b>In báo cáo cho phụ huynh</b>.') +
       qa('Tôi muốn viết nhận xét cuối kì cho cả lớp', 'Vào <a href="#nhan-xet">Sổ nhận xét</a>, chọn lớp và đợt, bấm <b>Điền gợi ý cho ô trống</b>. Web gợi ý mức Hoàn thành tốt / Hoàn thành / Chưa hoàn thành và lời nhận xét dựa trên kết quả luyện chính tả. Thầy cô đọc, sửa cho đúng với em, bấm <b>Lưu sổ</b>, rồi <b>Xuất Excel</b> để chép vào học bạ.') +
